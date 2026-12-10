@@ -2957,6 +2957,31 @@ function syncVehicleHeading(v){
   else if(u.axis==='x')v.rotation.y=(u.dir>0?Math.PI/2:-Math.PI/2);
 }
 
+// Predict whether a delivery truck's next movement would overlap a mapped building.
+// The opening between the two loading-dock walls stays clear because its own colliders
+// are split into left/right sections rather than one solid warehouse-sized collider.
+function isDeliveryTruckPathBlocked(truck,nextX,nextZ){
+  const u=truck.userData||{};
+  if(u.vehicleType!=='delivery-truck')return false;
+  const halfLength=1.58;
+  const halfWidth=.92;
+  const halfX=u.axis==='x'?halfLength:halfWidth;
+  const halfZ=u.axis==='z'?halfLength:halfWidth;
+  const truckBottom=0;
+  const truckTop=1.85;
+  for(const c of mapColliders){
+    if(truckTop<c.yMin||truckBottom>c.yMax)continue;
+    if(c.type==='box'){
+      if(Math.abs(nextX-c.x)<c.rx+halfX && Math.abs(nextZ-c.z)<c.rz+halfZ)return true;
+    }else if(c.type==='cyl'){
+      const reach=c.r+Math.hypot(halfX,halfZ);
+      const dx=nextX-c.x,dz=nextZ-c.z;
+      if(dx*dx+dz*dz<reach*reach)return true;
+    }
+  }
+  return false;
+}
+
 function getHelipadTexture(){
   if(helipadTex)return helipadTex;
   const c=document.createElement('canvas');
@@ -3214,7 +3239,7 @@ function createDetailedDeliveryTruck(parent,color=0xf97316){
   mesh(new THREE.BoxGeometry(1.52,.12,.08),dark,truck,0,.25,1.48);
   mesh(new THREE.BoxGeometry(1.52,.1,.08),dark,truck,0,.24,-1.49);
   mesh(new THREE.BoxGeometry(1.4,.06,.035),paint,truck,0,1.75,-.66);
-  truck.userData={wheels:true};
+  truck.userData={wheels:true,vehicleType:'delivery-truck'};
   parent.add(truck);
   return truck;
 }
@@ -5336,13 +5361,25 @@ function checkCollectionRings(dt,nowSec){
   });
   animatedVehicles.forEach(v=>{
     const u=v.userData;
-    v.position[u.axis]+=u.dir*u.speed*dt;
-    if(v.position[u.axis]>=u.max){
-      v.position[u.axis]=u.max;
+    const axis=u.axis;
+    const current=v.position[axis];
+    const proposed=clamp(current+u.dir*u.speed*dt,u.min,u.max);
+    const nextX=axis==='x'?proposed:v.position.x;
+    const nextZ=axis==='z'?proposed:v.position.z;
+
+    // Do not let the delivery truck tunnel through any static building or solid obstacle.
+    // If a route is blocked, turn it around before entering the collider.
+    if(isDeliveryTruckPathBlocked(v,nextX,nextZ)){
+      u.dir*=-1;
+      syncVehicleHeading(v);
+      return;
+    }
+
+    v.position[axis]=proposed;
+    if(proposed>=u.max){
       u.dir=-1;
       syncVehicleHeading(v);
-    }else if(v.position[u.axis]<=u.min){
-      v.position[u.axis]=u.min;
+    }else if(proposed<=u.min){
       u.dir=1;
       syncVehicleHeading(v);
     }
