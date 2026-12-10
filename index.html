@@ -4043,6 +4043,7 @@ function buildEnvironmentMap(mapType){
   else if(currentMap==='forest')createForestMap();
   else if(currentMap==='wind')createWindPlantMap();
   else if(currentMap==='soccer')createDroneSoccerMap();
+  enableShadowReceivers(mapGroup);
 }
 
 function createDroneSoccerMap(){
@@ -5324,6 +5325,7 @@ function buildMissionWorld(type){
   else if(type==='power')createPowerMission();
   else if(type==='orbs')createOrbsMission();
   else if(type==='soccer_match')createDroneSoccerMission();
+  enableShadowReceivers(missionGroup);
 }
 
 let soccerAttackReady=true, soccerKickoffGate=null, soccerTargetGoal=null, soccerGoalCooldown=0;
@@ -7559,7 +7561,7 @@ function init3D(){
   renderer.outputEncoding=THREE.sRGBEncoding;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.12;
-  renderer.shadowMap.enabled=window.innerWidth>760;
+  renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   el.appendChild(renderer.domElement);
   controls=new THREE.OrbitControls(camera,renderer.domElement);
@@ -7570,16 +7572,20 @@ function init3D(){
   dirLight=new THREE.DirectionalLight(0xfff2dc,2.0);
   dirLight.position.set(-10,22,12);
   dirLight.castShadow=true;
-  dirLight.shadow.mapSize.set(window.innerWidth>1400?2048:1024,window.innerWidth>1400?2048:1024);
+  const shadowResolution=window.innerWidth>1400?2048:(window.innerWidth>760?1024:512);
+  dirLight.shadow.mapSize.set(shadowResolution,shadowResolution);
   dirLight.shadow.camera.near=.5;
-  dirLight.shadow.camera.far=110;
-  dirLight.shadow.camera.left=-58;
-  dirLight.shadow.camera.right=58;
-  dirLight.shadow.camera.top=58;
-  dirLight.shadow.camera.bottom=-58;
-  dirLight.shadow.bias=-0.00025;
-  dirLight.shadow.normalBias=.018;
+  dirLight.shadow.camera.far=100;
+  // A tighter frustum keeps contact shadows crisp; it follows the active drone below.
+  dirLight.shadow.camera.left=-32;
+  dirLight.shadow.camera.right=32;
+  dirLight.shadow.camera.top=32;
+  dirLight.shadow.camera.bottom=-32;
+  dirLight.shadow.camera.updateProjectionMatrix();
+  dirLight.shadow.bias=-0.00018;
+  dirLight.shadow.normalBias=.012;
   scene.add(dirLight);
+  scene.add(dirLight.target);
   const coolFill=new THREE.DirectionalLight(0x76d7ff,.42);
   coolFill.position.set(15,8,-14);
   scene.add(coolFill);
@@ -7619,6 +7625,32 @@ function resize(){
 }
 function disposeTree(obj){obj.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.dispose())}})}
 function mesh(geo,mat,parent,x=0,y=0,z=0,rx=0,ry=0,rz=0){const o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);if(rx||ry||rz)o.rotation.set(rx,ry,rz);o.castShadow=true;parent.add(o);return o}
+
+// Ensure solid, light-reactive map and mission surfaces can display shadows.
+// Transparent VFX, glow rings and MeshBasicMaterial overlays stay unaffected.
+function enableShadowReceivers(root){
+  if(!root||!root.traverse)return;
+  root.traverse(obj=>{
+    if(!obj.isMesh||!obj.material)return;
+    const mats=Array.isArray(obj.material)?obj.material:[obj.material];
+    const hasLitOpaqueMaterial=mats.some(mat=>
+      mat&&
+      (mat.isMeshStandardMaterial||mat.isMeshPhysicalMaterial)&&
+      (!mat.transparent||(Number(mat.opacity)||0)>=0.78)
+    );
+    if(hasLitOpaqueMaterial)obj.receiveShadow=true;
+  });
+}
+
+function updateDirectionalShadowFocus(){
+  if(!dirLight||!drone)return;
+  const focus=drone.position;
+  dirLight.target.position.set(focus.x,focus.y,focus.z);
+  dirLight.position.set(focus.x-10,focus.y+24,focus.z+12);
+  dirLight.target.updateMatrixWorld();
+  dirLight.updateMatrixWorld();
+}
+
 function tagPartHierarchy(rootObj,partKey){
   rootObj.userData.partKey=partKey;
   rootObj.traverse(o=>{o.userData.partKey=partKey;});
@@ -9311,6 +9343,7 @@ function animate(now){
   checkCollectionRings(dt,now/1000);
   updateScoreEffects(dt,now/1000);
   if(cameraMode!=='free'){controls.enabled=false;updateFollowCamera(dt)}else{controls.enabled=true;controls.update()}
+  updateDirectionalShadowFocus();
   if(skyDome&&camera)skyDome.position.copy(camera.position);
   if(skyDomeMaterial)skyDomeMaterial.uniforms.uTime.value=now/1000;
   renderer.render(scene,camera);
