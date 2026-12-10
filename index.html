@@ -3609,7 +3609,7 @@ function createLogisticsMap(){
     return new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide});
   };
   mesh(new THREE.PlaneGeometry(5.0,.62),makeDockSign('DOCK 01','ĐANG HOÀN THIỆN • ĐI CHẬM'),whGroup,0,3.98,-11.32);
-  mesh(new THREE.PlaneGeometry(4.4,.52),makeDockSign('EXIT','LỐI XE RA'),whGroup,0,3.98,-19.45);
+  mesh(new THREE.PlaneGeometry(4.4,.52),makeDockSign('EXIT','LỐI XE RA'),whGroup,0,3.98,-19.62);
 
   // Interior lane markings and cargo pallets stay outside the truck's clear path.
   const bayLineMat=new THREE.MeshBasicMaterial({color:0xfacc15});
@@ -3633,13 +3633,20 @@ function createLogisticsMap(){
     mesh(new THREE.BoxGeometry(.075,.025,3.5),dockEdgeMat,mapGroup,sx,.065,-10.0);
     mesh(new THREE.BoxGeometry(.075,.025,6.3),dockEdgeMat,mapGroup,sx,.065,-22.45);
   }
+  const coneMat=new THREE.MeshStandardMaterial({color:0xf97316,roughness:.72});
+  const coneBaseMat=new THREE.MeshStandardMaterial({color:0x1e293b,roughness:.8});
+  for(const sx of [-3.05,3.05]){
+    mesh(new THREE.CylinderGeometry(.035,.24,.55,8),coneMat,mapGroup,sx,.31,-10.0);
+    mesh(new THREE.CylinderGeometry(.25,.25,.06,8),coneBaseMat,mapGroup,sx,.055,-10.0);
+    mesh(new THREE.CylinderGeometry(.15,.15,.08,8),new THREE.MeshBasicMaterial({color:0xf8fafc}),mapGroup,sx,.34,-10.0);
+  }
 
   // Drone colliders follow the actual wall pieces; the open loading tunnel is NOT blocked.
   for(const sx of [-6.79,6.79])addBoxCollider(sx,-15.5,.46,7.6,4.2,'Tường bên Nhà Kho');
   for(const gateZ of [-11.7,-19.3]){
     for(const sx of [-4.65,4.65])addBoxCollider(sx,gateZ,4.7,.48,4.2,'Tường Nhà Kho');
     for(const sx of [-2.48,2.48])addBoxCollider(sx,gateZ,.36,.55,3.45,'Trụ cổng kho');
-    addBoxCollider(0,gateZ,5.35,.55,.38,'Dầm cổng kho',3.29);
+    addBoxCollider(0,gateZ,5.35,.55,.47,'Dầm cổng kho',3.2);
   }
   addBoxCollider(0,-15.5,14.5,8.1,.4,'Mái Nhà Kho',4.1);
 
