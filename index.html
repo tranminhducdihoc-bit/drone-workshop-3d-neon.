@@ -1477,6 +1477,9 @@ let virtualPsActive=false, vpsLeft={x:0,y:0}, vpsRight={x:0,y:0}, vpsBtns=new Ar
 let webHidDevice=null, webHidState=null, bridgePadState=null, bridgeChannel=null;
 let design=JSON.parse(JSON.stringify(DEFAULT)),blocks=[],mode='build',scene,camera,renderer,controls,drone,propellers=[],leds=[],lastTime=0,frameId=0,sim=false,manual=false,runToken=0,keys={},battery=100,rpm=0,throttlePct=0,flight={x:0,y:0,z:0,yaw:0,pitch:0,roll:0,vx:0,vy:0,vz:0,yawRate:0},programRunning=false;
 let flightControlMode='beginner';
+const REALISTIC_IDLE_HOVER_DELAY=3;
+const REALISTIC_IDLE_DESCENT_SPEED=0.85;
+let realisticThrottleIdleTimer=0;
 let isCinemaFullscreen=false,isHudHidden=false;
 let windState={vx:0,vz:0,speed:0,angle:0};
 let collectionRings=[],collectedRings=0,collectionMissionActive=false,collectionCredits=0;
@@ -2158,7 +2161,11 @@ const APP_I18N_PAIRS=[
 ['Tắt','OFF','MATI'],
 ['Bật','ON','HIDUP'],
 ['Lỗi','Error','Ralat'],
-['Đã chuyển ngôn ngữ','Language changed','Bahasa telah ditukar']
+['Đã chuyển ngôn ngữ','Language changed','Bahasa telah ditukar'],
+['🕹 Chế độ: Lái Thực tế','🕹 Mode: Realistic Flight','🕹 Mod: Penerbangan Realistik'],
+['🔥 Lái Thực tế (Pro): Nhả ga giữ độ cao 3 giây, sau đó drone hạ dần; Space / R2 / Cần Trái để tăng ga','🔥 Realistic Flight (Pro): Releasing throttle holds altitude for 3 seconds, then the drone gradually descends; use Space / R2 / Left Stick to add throttle','🔥 Penerbangan Realistik (Pro): Lepaskan pendikit untuk kekalkan altitud selama 3 saat, kemudian drone turun perlahan; gunakan Space / R2 / Kayu Bedik Kiri untuk menambah pendikit'],
+['Thực tế: Nhả ga 3s giữ độ cao → hạ dần • Space/R2 tăng ga • W/S Pitch • Q/E Roll • A/D Yaw • B: Phanh','Realistic: Release throttle to hold altitude for 3s → gradual descent • Space/R2 throttle • W/S Pitch • Q/E Roll • A/D Yaw • B: Brake','Realistik: Lepaskan pendikit untuk kekalkan altitud 3s → turun perlahan • Space/R2 pendikit • W/S Pitch • Q/E Roll • A/D Yaw • B: Brek'],
+['🔥 Lái Thực tế: Nhả ga giữ độ cao 3 giây, sau đó drone sẽ hạ từ từ!','🔥 Realistic Flight: Release the throttle to hold altitude for 3 seconds, then the drone will descend gradually!','🔥 Penerbangan Realistik: Lepaskan pendikit untuk kekalkan altitud selama 3 saat, kemudian drone akan turun perlahan!']
 ,['📁 Dự án ▾','📁 Project ▾','📁 Projek ▾']
 ,['⬇ JSON','⬇ Export JSON','⬇ Eksport JSON']
 ,['0% (Đóng)','0% (Closed)','0% (Tertutup)']
@@ -3443,6 +3450,7 @@ function toggleHudVisibility(){
 
 function toggleFlightControlMode(){
   flightControlMode=flightControlMode==='beginner'?'realistic':'beginner';
+  realisticThrottleIdleTimer=0;
   const btn=$('flightModeBtn');
   const badge=$('physicsBadge');
   const help=$('controlHelpBadge');
@@ -3453,15 +3461,15 @@ function toggleFlightControlMode(){
       btn.className='rounded-full px-3 py-1.5 text-xs bg-orange-500 hover:bg-orange-600 text-white font-bold shadow';
     }
     if(badge){
-      badge.textContent='🔥 Lái Thực tế (Pro): Không đệm ga (Space / Cần Trái / R2) sẽ tự hạ độ cao do trọng lực';
+      badge.textContent='🔥 Lái Thực tế (Pro): Nhả ga giữ độ cao 3 giây, sau đó drone hạ dần; Space / R2 / Cần Trái để tăng ga';
       badge.className='text-amber-300 text-[11px] font-semibold';
     }
     if(help){
-      help.textContent='Thực tế: Space/R2/Cần Trái đệm ga • W/S Pitch • Q/E Roll • A/D Yaw • B/Nút ○: Phanh • Tay cầm PS: Mode 2 chuẩn';
+      help.textContent='Thực tế: Nhả ga 3s giữ độ cao → hạ dần • Space/R2 tăng ga • W/S Pitch • Q/E Roll • A/D Yaw • B: Phanh';
     }
     if(reticle)reticle.classList.toggle('hidden',cameraMode!=='fpv');
     log('🔥 Đã bật Chế độ Lái Thực tế (Không đệm ga drone sẽ tự hạ độ cao do trọng lực)');
-    toast('🔥 Lái Thực tế: Hãy nhấp/đệm ga (Space / Cần trái / Cò R2) để giữ độ cao chống trọng lực!');
+    toast('🔥 Lái Thực tế: Nhả ga giữ độ cao 3 giây, sau đó drone sẽ hạ từ từ!');
   }else{
     flight.vx=0;flight.vy=0;flight.vz=0;flight.pitch=0;flight.roll=0;flight.yawRate=0;
     syncDrone();
@@ -8393,7 +8401,31 @@ function updateManualFlight(dt,nowSec){
     : (idleRotorLift + throttleInput*5.2);
   throttlePct=clamp((rotorThrust/17.2)*100,5,100);
 
-  const netVerticalAccel=(braking ? -flight.vy*5.0 : (rotorThrust*tiltLiftFactor - gravity) - flight.vy*1.75);
+  const throttleIsNeutral=Math.abs(throttleInput)<0.08;
+  if(braking||!throttleIsNeutral){
+    realisticThrottleIdleTimer=0;
+  }else{
+    realisticThrottleIdleTimer+=dt;
+  }
+
+  let netVerticalAccel;
+  if(braking){
+    netVerticalAccel=-flight.vy*5.0;
+  }else if(throttleIsNeutral&&realisticThrottleIdleTimer<=REALISTIC_IDLE_HOVER_DELAY){
+    // Briefly hold altitude after throttle release, so the drone does not drop immediately.
+    netVerticalAccel=-flight.vy*5.0;
+  }else if(throttleIsNeutral){
+    // After 3 seconds, smoothly ramp toward a gentle, controlled descent.
+    const descentProgress=clamp(
+      (realisticThrottleIdleTimer-REALISTIC_IDLE_HOVER_DELAY)/1.5,
+      0,1
+    );
+    const targetDescentVelocity=-REALISTIC_IDLE_DESCENT_SPEED*descentProgress;
+    netVerticalAccel=clamp((targetDescentVelocity-flight.vy)*2.0,-1.4,1.4);
+  }else{
+    // Deliberate throttle input continues to use the normal flight-physics model.
+    netVerticalAccel=(rotorThrust*tiltLiftFactor-gravity)-flight.vy*1.75;
+  }
 
   flight.vx+=ax*dt;
   flight.vz+=az*dt;
@@ -9253,7 +9285,7 @@ function updateFollowCamera(dt,instant=false){
   controls.target.set(flight.x,flight.y+0.32,flight.z);
   camera.lookAt(controls.target);
 }
-function resetFlight(){flight={x:0,y:0.3,z:0,yaw:0,pitch:0,roll:0,vx:0,vy:0,vz:0,yawRate:0};syncDrone();resetCamera()}
+function resetFlight(){flight={x:0,y:0.3,z:0,yaw:0,pitch:0,roll:0,vx:0,vy:0,vz:0,yawRate:0};realisticThrottleIdleTimer=0;syncDrone();resetCamera()}
 function startSimulation(){
   if(!validateDroneAssemblyForFlight())return;
   if(mode==='flight')toggleSidePanelCollapse(true);
