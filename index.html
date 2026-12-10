@@ -1470,6 +1470,7 @@ const $=id=>document.getElementById(id);const clamp=(v,a,b)=>Math.max(a,Math.min
 const DEFAULT={name:'Drone của tôi',model:'quadcopter',color:'#3b82f6',scale:100,arm:1.6,capacity:2200,accessory:'none',blocks:[]};
 let cameraMode='follow', cameraDistance=7, cameraHeight=2.7, cameraSmooth=7;
 const noxGlossMaterialCache=new WeakMap();
+let skyDome=null,skyDomeMaterial=null;
 let externalModel=null, externalModelUrl=null, moveStick={x:0,y:0}, altStick={x:0,y:0}, cityObjects=[];
 let padMove={x:0,y:0}, padAlt={x:0,y:0}, padTriggerThrottle=0, padBraking=false, padConnected=false, padStickMode='mode1', padDeadzone=0.08, prevPadBtns=[];
 let padPolicyBlocked=false, padAxisMapping='auto', padCalib={lx:0,ly:0,rx:0,ry:0}, padScanTimer=0;
@@ -7387,9 +7388,31 @@ function makeNoxGlossMaterial(source){
     // Reduce roughness moderately to create a lacquered highlight without turning
     // carbon, rubber or propellers into mirror-like chrome.
     const rough=Number.isFinite(mat.roughness)?mat.roughness:0.5;
-    mat.roughness=Math.max(0.2,Math.min(rough,rough>0.7?0.55:0.3));
-    mat.clearcoat=Math.max(Number(mat.clearcoat)||0,0.68);
-    mat.clearcoatRoughness=Math.min(Number.isFinite(mat.clearcoatRoughness)?mat.clearcoatRoughness:0.22,0.2);
+    mat.roughness=Math.max(0.18,Math.min(rough,rough>0.72?0.52:0.27));
+    mat.clearcoat=Math.max(Number(mat.clearcoat)||0,0.84);
+    mat.clearcoatRoughness=Math.min(Number.isFinite(mat.clearcoatRoughness)?mat.clearcoatRoughness:0.18,0.16);
+
+    // Subtle cyan-violet Fresnel rim for the NOX lacquer finish.
+    if(!mat.userData.noxIridescentShader){
+      const previousCompile=mat.onBeforeCompile;
+      mat.onBeforeCompile=function(shader,rendererRef){
+        if(typeof previousCompile==='function')previousCompile.call(this,shader,rendererRef);
+        const normalChunk='#include <normal_fragment_maps>';
+        const rimCode=[
+          'vec3 noxViewDir = normalize(vViewPosition);',
+          'float noxFacing = clamp(dot(normalize(normal), noxViewDir), 0.0, 1.0);',
+          'float noxRim = pow(1.0 - noxFacing, 3.1);',
+          'float noxHue = 0.5 + 0.5 * sin(vViewPosition.y * 1.35 + vViewPosition.x * 0.55);',
+          'vec3 noxRimTint = mix(vec3(0.015, 0.34, 0.48), vec3(0.19, 0.075, 0.42), noxHue);',
+          'diffuseColor.rgb += noxRimTint * noxRim * 0.13;'
+        ].join('\n');
+        if(shader.fragmentShader.includes(normalChunk)){
+          shader.fragmentShader=shader.fragmentShader.replace(normalChunk,normalChunk+'\n'+rimCode);
+        }
+      };
+      mat.customProgramCacheKey=function(){return 'nox-iridescent-rim-v2';};
+      mat.userData.noxIridescentShader=true;
+    }
     mat.needsUpdate=true;
 
     noxGlossMaterialCache.set(source,mat);
