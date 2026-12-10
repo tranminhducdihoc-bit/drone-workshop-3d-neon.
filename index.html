@@ -2252,6 +2252,28 @@ const APP_I18N_PAIRS=[
 ,['ngôn ngữ giao diện','interface language','bahasa antara muka']
 ,['Tiếng Việt','Vietnamese','Bahasa Vietnam']
 
+,['Khu Đô Thị & Trung Tâm Logistics Giao Hàng','Urban & Delivery Logistics Center','Pusat Logistik Bandar & Penghantaran']
+,['🕹 Cần gạt ảo: TẮT','🕹 Virtual joystick: OFF','🕹 Kayu bedik maya: MATI']
+,['🧭 Chỉ dẫn nhiệm vụ: BẬT','🧭 Mission guidance: ON','🧭 Panduan misi: HIDUP']
+,['🎮 Camera: Góc nhìn thứ 3','🎮 Camera: Third-person view','🎮 Kamera: Pandangan orang ketiga']
+,['🎮 Thủ công: TẮT','🎮 Manual: OFF','🎮 Manual: MATI']
+,['Làm quen: W/S Tiến-Lùi • A/D Xoay • Space/Shift Cao-Thấp','Beginner: W/S Forward-Backward • A/D Rotate • Space/Shift Altitude','Pemula: W/S Hadapan-Belakang • A/D Putar • Space/Shift Ketinggian']
+,['CẦN TRÁI: DI CHUYỂN (PITCH/ROLL)','LEFT STICK: MOVEMENT (PITCH/ROLL)','KAYU BEDIK KIRI: PERGERAKAN (PITCH/ROLL)']
+,['CẦN PHẢI: ĐỘ CAO / XOAY (GA/YAW)','RIGHT STICK: ALTITUDE / YAW (THROTTLE/YAW)','KAYU BEDIK KANAN: KETINGGIAN / YAW (PENDIKIT/YAW)']
+,['TRÁI: DI CHUYỂN','LEFT: MOVEMENT','KIRI: PERGERAKAN']
+,['PHẢI: CAO / XOAY','RIGHT: ALTITUDE / YAW','KANAN: KETINGGIAN / YAW']
+,['📖 Hướng dẫn nút','📖 Button guide','📖 Panduan butang']
+,['🗺️ Đổi Nhiệm vụ','🗺️ Change Mission','🗺️ Tukar Misi']
+,['🎯 Nhiệm vụ hiện tại','🎯 Current Mission','🎯 Misi Semasa']
+,['🎯 Danh sách 12 Nhiệm vụ (Bấm để chọn):','🎯 12 Missions (Click to select):','🎯 12 Misi (Klik untuk memilih):']
+,['📦 ĐƠN HÀNG DRONE EXPRESS','📦 DRONE EXPRESS ORDER','📦 PESANAN DRONE EXPRESS']
+,['Tải File .HTML Mở Trực Tiếp','Download Standalone .HTML File','Muat Turun Fail .HTML Kendiri']
+,['Cầu Nối Tay Cầm PlayStation Bluetooth','PlayStation Bluetooth Controller Bridge','Jambatan Pengawal Bluetooth PlayStation']
+,['Cần Trái (L-Stick)','Left Stick (L-Stick)','Kayu Bedik Kiri (L-Stick)']
+,['Cần Phải (R-Stick)','Right Stick (R-Stick)','Kayu Bedik Kanan (R-Stick)']
+,['Không có','None','Tiada']
+,['Đã chuyển ngôn ngữ sang Tiếng Việt','Language changed to Vietnamese','Bahasa telah ditukar kepada Bahasa Vietnam']
+
 ];
 const APP_I18N_SORTED=APP_I18N_PAIRS.slice().sort((a,b)=>b[0].length-a[0].length);
 const appI18nTextOriginal=new WeakMap(),appI18nTextLast=new WeakMap();
@@ -2328,7 +2350,7 @@ function initAppLanguage(){
 /* End three-language interface */
 
 function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').classList.add('hidden'),2900)}
-function log(s){if($('log').textContent==='Chưa chạy chương trình.')$('log').textContent='';const p=document.createElement('div');p.textContent='• '+s;$('log').appendChild(p);$('log').scrollTop=$('log').scrollHeight}
+function log(s){const logEl=$('log');if(['Chưa chạy chương trình.','Program has not started.','Program belum dimulakan.'].includes(logEl.textContent.trim()))logEl.textContent='';const p=document.createElement('div');p.textContent='• '+s;logEl.appendChild(p);logEl.scrollTop=logEl.scrollHeight}
 let isSidePanelCollapsed=true, showTouchJoysticks=false;
 let stemBgColor='#dbeafe', stemBgLabel='Xanh Lab Sáng';
 try{
