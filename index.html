@@ -7551,15 +7551,37 @@ function init3D(){
     renderer=new THREE.WebGLRenderer({antialias:false});
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,window.innerWidth<760?1.35:1.75));
+  renderer.outputEncoding=THREE.sRGBEncoding;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.12;
   renderer.shadowMap.enabled=window.innerWidth>760;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   el.appendChild(renderer.domElement);
   controls=new THREE.OrbitControls(camera,renderer.domElement);
   controls.enableDamping=true;
   controls.maxPolarAngle=Math.PI/2-.03;
-  hemiLight=new THREE.HemisphereLight(0xffffff,0x1e293b,1.15);
+  hemiLight=new THREE.HemisphereLight(0xe7f5ff,0x26364a,1.28);
   scene.add(hemiLight);
-  dirLight=new THREE.DirectionalLight(0xffffff,1.4);dirLight.position.set(8,16,10);dirLight.castShadow=true;scene.add(dirLight);
+  dirLight=new THREE.DirectionalLight(0xfff2dc,2.0);
+  dirLight.position.set(-10,22,12);
+  dirLight.castShadow=true;
+  dirLight.shadow.mapSize.set(window.innerWidth>1400?2048:1024,window.innerWidth>1400?2048:1024);
+  dirLight.shadow.camera.near=.5;
+  dirLight.shadow.camera.far=110;
+  dirLight.shadow.camera.left=-58;
+  dirLight.shadow.camera.right=58;
+  dirLight.shadow.camera.top=58;
+  dirLight.shadow.camera.bottom=-58;
+  dirLight.shadow.bias=-0.00025;
+  dirLight.shadow.normalBias=.018;
+  scene.add(dirLight);
+  const coolFill=new THREE.DirectionalLight(0x76d7ff,.42);
+  coolFill.position.set(15,8,-14);
+  scene.add(coolFill);
+  const violetRim=new THREE.DirectionalLight(0xa78bfa,.24);
+  violetRim.position.set(-14,10,-12);
+  scene.add(violetRim);
+  createNoxSkyDome();
 
   guideArrow=new THREE.Group();
   const cone=new THREE.Mesh(new THREE.ConeGeometry(.10,.30,12),new THREE.MeshBasicMaterial({color:0xfacc15,transparent:true,opacity:.82}));
@@ -9253,6 +9275,8 @@ function animate(now){
   checkCollectionRings(dt,now/1000);
   updateScoreEffects(dt,now/1000);
   if(cameraMode!=='free'){controls.enabled=false;updateFollowCamera(dt)}else{controls.enabled=true;controls.update()}
+  if(skyDome&&camera)skyDome.position.copy(camera.position);
+  if(skyDomeMaterial)skyDomeMaterial.uniforms.uTime.value=nowSec;
   renderer.render(scene,camera);
   updateTelemetry();
 }
