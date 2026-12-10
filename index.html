@@ -7670,6 +7670,29 @@ function buildDrone(){
     mesh(new THREE.CylinderGeometry(.36,.36,.12,20),new THREE.MeshStandardMaterial({color:0x10b981,emissive:0x059669,emissiveIntensity:.6}),gFc,0,.04,0);
     mesh(new THREE.CylinderGeometry(.38,.52,.14,24),new THREE.MeshStandardMaterial({color:0x22d3ee,emissive:0x06b6d4,emissiveIntensity:.75}),gBat,0,-.12,0);
   }else{
+    // Sculpted aerodynamic canopy, centre shell and FPV camera glass for generated quad/hex models.
+    const canopyMat=new THREE.MeshPhysicalMaterial({
+      color:design.color,metalness:.32,roughness:.22,clearcoat:1,clearcoatRoughness:.12
+    });
+    const canopy=mesh(
+      new THREE.SphereGeometry(.54,32,22,0,Math.PI*2,0,Math.PI*.58),
+      canopyMat,gFc,0,.16,-.045
+    );
+    canopy.scale.set(1.08,.46,1.28);
+    canopy.castShadow=true;
+    canopy.receiveShadow=true;
+    for(const side of [-1,1]){
+      mesh(new THREE.BoxGeometry(.026,.035,.62),accentMat,gFc,side*.43,.185,-.04);
+    }
+    const noseGlassMat=new THREE.MeshPhysicalMaterial({
+      color:0x0b2034,metalness:.72,roughness:.10,clearcoat:1,clearcoatRoughness:.06,
+      emissive:0x063b58,emissiveIntensity:.16
+    });
+    const noseLens=mesh(new THREE.SphereGeometry(.115,24,16),noseGlassMat,gFpv,0,.12,-.83);
+    noseLens.scale.set(1.15,.78,.48);
+    mesh(new THREE.BoxGeometry(.24,.045,.028),silverMat,gFpv,0,.105,-.81);
+    mesh(new THREE.BoxGeometry(.18,.018,.018),new THREE.MeshBasicMaterial({color:0x67e8f9}),gFpv,0,.16,-.845);
+
     // === 1. KHUNG SƯỜN CARBON (gFrame) ===
     mesh(new THREE.BoxGeometry(.64,.045,1.42),carbonMat,gFrame,0,-.07,0);
     mesh(new THREE.BoxGeometry(.88,.045,.66),carbonMat,gFrame,0,-.07,-.04);
@@ -7752,9 +7775,11 @@ function buildDrone(){
       const armSpan=Math.max(.55,dist-rootR);
       const midR=rootR+armSpan/2;
 
-      mesh(new THREE.BoxGeometry(armSpan,.075,.14),carbonMat,armGroup,midR,-.03,0);
-      mesh(new THREE.BoxGeometry(armSpan*.88,.045,.175),darkMetalMat,armGroup,midR,-.03,0);
-      mesh(new THREE.BoxGeometry(armSpan*.82,.022,.05),accentMat,armGroup,midR,.016,0);
+      const armTube=mesh(new THREE.CylinderGeometry(.052,.078,armSpan,14),darkMetalMat,armGroup,midR,.008,0);
+      armTube.rotation.z=Math.PI/2;
+      mesh(new THREE.BoxGeometry(armSpan,.055,.12),carbonMat,armGroup,midR,-.025,0);
+      mesh(new THREE.BoxGeometry(armSpan*.82,.022,.05),accentMat,armGroup,midR,.018,0);
+      mesh(new THREE.BoxGeometry(armSpan*.46,.012,.025),silverMat,armGroup,midR,.034,0);
       mesh(new THREE.BoxGeometry(.13,.092,.185),yellowClipMat,armGroup,rootR+.14,-.025,0);
       mesh(new THREE.CylinderGeometry(.022,.022,.19,8),silverMat,armGroup,rootR+.06,.02,0).rotation.x=Math.PI/2;
 
@@ -7773,8 +7798,14 @@ function buildDrone(){
     motorGroup.userData={baseX:x,baseY:0,baseZ:z,dirX,dirZ};
     mesh(new THREE.CylinderGeometry(.145,.155,.06,16),silverMat,motorGroup,0,.04,0);
     mesh(new THREE.CylinderGeometry(.128,.128,.11,16),copperMat,motorGroup,0,.095,0);
-    mesh(new THREE.CylinderGeometry(.158,.152,.10,18),darkMetalMat,motorGroup,0,.115,0);
-    mesh(new THREE.CylinderGeometry(.162,.162,.025,18),accentMat,motorGroup,0,.08,0);
+    mesh(new THREE.CylinderGeometry(.158,.152,.10,20),darkMetalMat,motorGroup,0,.115,0);
+    mesh(new THREE.CylinderGeometry(.162,.162,.025,20),accentMat,motorGroup,0,.08,0);
+    const motorBezel=mesh(new THREE.TorusGeometry(.135,.012,8,22),silverMat,motorGroup,0,.168,0);
+    motorBezel.rotation.x=Math.PI/2;
+    for(let bolt=0;bolt<4;bolt++){
+      const ba=bolt*Math.PI/2;
+      mesh(new THREE.SphereGeometry(.014,8,6),yellowClipMat,motorGroup,Math.cos(ba)*.12,.17,Math.sin(ba)*.12);
+    }
     gMotors.add(motorGroup);
     gMotors.userData.motorSubGroups.push(motorGroup);
 
