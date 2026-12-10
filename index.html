@@ -739,6 +739,10 @@ body.mode-build .viewport-quick-bar{
     padding-right:148px!important;
   }
 }
+ 
+.language-select{max-width:145px;min-width:116px;padding:7px 10px;border:1px solid #cbd5e1;border-radius:999px;background:#f8fafc;color:#0f172a;font-size:11px;font-weight:800;outline:none;cursor:pointer;box-shadow:0 1px 2px rgba(15,23,42,.06)}
+.language-select:focus{border-color:#6366f1;box-shadow:0 0 0 2px #6366f133}
+@media(max-width:760px){.language-select{min-width:132px;max-width:160px;min-height:36px}}
 </style></head>
 <body class="bg-indigo-50 text-slate-800 min-h-screen flex flex-col mode-flight panel-collapsed joy-hidden telemetry-collapsed">
 <header class="header bg-white border-b border-indigo-100 px-4 py-1.5 flex items-center justify-between gap-2 shadow-sm z-30 relative">
@@ -761,6 +765,12 @@ body.mode-build .viewport-quick-bar{
     <button id="flightTab" type="button" class="pill activeTab" onclick="setMode('flight')" title="Bước 5: Thực hành bay thực địa và chinh phục các bản đồ nhiệm vụ">✈️ Bay & Nhiệm vụ</button>
   </nav>
   <div class="flex items-center gap-1.5 relative">
+    <label for="languageSelect" class="text-xs font-bold text-slate-500" title="Chọn ngôn ngữ">🌐</label>
+    <select id="languageSelect" class="language-select" aria-label="Chọn ngôn ngữ" title="Chọn ngôn ngữ giao diện">
+      <option value="vi">🇻🇳 Tiếng Việt</option>
+      <option value="en">🇬🇧 English</option>
+      <option value="ms">🇲🇾 Bahasa Melayu</option>
+    </select>
     <button id="toggleSidePanelBtn" type="button" class="pill bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 font-bold" onclick="openMissionSelector()">🗺️ Chọn Bản đồ & Nhiệm vụ</button>
     <button id="pcMonitorHeaderBtn" type="button" class="hidden" onclick="openStandaloneFullscreenWindow()">🖥️ Full Màn Hình Máy Tính</button>
     <button id="projectMenuBtn" type="button" class="pill bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200" onclick="toggleProjectMenu()">📁 Dự án ▾</button>
@@ -1865,8 +1875,529 @@ function isDeliveryMission(mKey=currentMission){
 }
 
 const specs={takeoff:{label:'🛫 Cất cánh',color:'#6366f1',default:3,min:1,max:12,unit:'m'},forward:{label:'➡️ Bay tiến',color:'#4f46e5',default:5,min:1,max:12,unit:'m'},rotate:{label:'🔄 Xoay',color:'#8b5cf6',default:90,min:-360,max:360,unit:'°'},wait:{label:'⏱ Chờ',color:'#0ea5e9',default:2,min:.5,max:15,unit:'s'},pickup:{label:'🪝 Gắp kiện hàng',color:'#10b981',default:0,min:0,max:0,unit:''},dropoff:{label:'🪂 Giao / Thả hàng',color:'#d946ef',default:0,min:0,max:0,unit:''},led:{label:'🌈 Đổi màu LED',color:'#e11d48',default:3,min:1,max:10,unit:'lần'},land:{label:'🛬 Hạ cánh',color:'#059669',default:0,min:0,max:0,unit:''}};
+
+/* Three-language interface: Vietnamese, English, Bahasa Melayu */
+let appLanguage='vi';
+const APP_I18N_PAIRS=[
+['Lộ trình học STEM','STEM learning path','Laluan pembelajaran STEM'],
+['Giải phẫu 3D','3D Anatomy','Anatomi 3D'],
+['Nguyên lý Cánh quạt','Propeller Principles','Prinsip Baling-baling'],
+['Bay & Nhiệm vụ','Flight & Missions','Penerbangan & Misi'],
+['Chọn Bản đồ & Nhiệm vụ','Choose Map & Mission','Pilih Peta & Misi'],
+['Full Màn Hình Máy Tính','Full PC Screen','Skrin Penuh PC'],
+['Quản lý Dự án Drone','Drone Project Manager','Pengurus Projek Drone'],
+['Tên dự án','Project name','Nama projek'],
+['Xưởng thiết kế','Design Workshop','Bengkel Reka Bentuk'],
+['Lập trình','Programming','Pengaturcaraan'],
+['Thiết kế','Design','Reka Bentuk'],
+['💾 Lưu','💾 Save','💾 Simpan'],
+['📂 Mở','📂 Open','📂 Buka'],
+['⬆ Nhập','⬆ Import','⬆ Import'],
+['Đã lưu trên trình duyệt này','Saved in this browser','Disimpan dalam pelayar ini'],
+['Chưa có dự án đã lưu','No saved project found','Tiada projek tersimpan'],
+['Đã mở dự án','Project opened','Projek dibuka'],
+['Đã nhập dự án','Project imported','Projek diimport'],
+['THÁO LẮP & GIẢI PHẪU 3D','3D ASSEMBLY & ANATOMY','PEMASANGAN & ANATOMI 3D'],
+['Đủ linh kiện','All parts ready','Semua komponen lengkap'],
+['Kéo thanh trượt để bung 3D','Drag the slider to explode the 3D model','Seret peluncur untuk memisahkan model 3D'],
+['Bung chi tiết 3D','Explode 3D details','Pisahkan bahagian 3D'],
+['Soi cận cảnh','Close-up view','Paparan dekat'],
+['Tháo rời tập lắp','Disassemble for practice','Buka untuk latihan pemasangan'],
+['Lắp đủ 100%','Assemble all parts','Pasang semua komponen'],
+['Màu nền Giải phẫu 3D','3D anatomy background color','Warna latar anatomi 3D'],
+['Xanh Lab Sáng','Bright Lab Blue','Biru Makmal Cerah'],
+['Trắng Studio','Studio White','Putih Studio'],
+['Xanh Ngọc Mint','Mint Green','Hijau Pudina'],
+['Xám Kỹ Thuật','Technical Gray','Kelabu Teknikal'],
+['Tím Vũ Trụ','Cosmic Purple','Ungu Kosmik'],
+['Đen Cyber','Cyber Black','Hitam Siber'],
+['Mẫu Drone Giải phẫu 3D','3D anatomy drone model','Model drone anatomi 3D'],
+['Nạp file .GLB','Load .GLB file','Muatkan fail .GLB'],
+['8 Bộ phận Drone','8 Drone Components','8 Komponen Drone'],
+['Rà chuột xem Khái niệm & Chức năng','Hover to view concepts & functions','Halakan tetikus untuk melihat konsep dan fungsi'],
+['Qua Bước 2','Go to Step 2','Pergi ke Langkah 2'],
+['Phòng Học Nguyên Lý Cánh Quạt','Propeller Principles Lab','Makmal Prinsip Baling-baling'],
+['Đang dùng model cấu tạo chi tiết','Using the detailed built-in model','Menggunakan model terperinci terbina dalam'],
+['Khôi phục thiết kế','Reset design','Tetapkan semula reka bentuk'],
+['CHỌN CHUYỂN ĐỘNG TRÊN 3D','CHOOSE A 3D MOVEMENT','PILIH PERGERAKAN 3D'],
+['Góc nhìn chuẩn','Default view','Pandangan lalai'],
+['Đứng Lơ Lửng','Hover','Melayang'],
+['Bay Vọt Lên','Ascend','Naik'],
+['Hạ Độ Cao','Descend','Turun'],
+['Bay Tiến','Fly forward','Terbang ke hadapan'],
+['Bay Lùi','Fly backward','Terbang ke belakang'],
+['Nghiêng Phải','Roll right','Condong ke kanan'],
+['Nghiêng Trái','Roll left','Condong ke kiri'],
+['Xoay Mũi','Yaw','Pusing arah muncung'],
+['Kéo thử tốc độ từng cánh','Adjust each propeller speed','Laraskan kelajuan setiap kipas'],
+['Đặt lại 55%','Reset to 55%','Tetapkan semula kepada 55%'],
+['Chú giải các Mũi tên Lực trên 3D','3D force-arrow legend','Petunjuk anak panah daya 3D'],
+['Cột Xanh Lá Cao','Tall green bar','Bar hijau tinggi'],
+['Lực nâng MẠNH','STRONG lift','Daya angkat KUAT'],
+['Cột Cam Thấp','Short orange bar','Bar jingga rendah'],
+['Lực nâng YẾU','WEAK lift','Daya angkat LEMAH'],
+['Mũi tên Vàng Lớn','Large yellow arrow','Anak panah kuning besar'],
+['Hướng di chuyển / Xoay của Drone','Drone movement / rotation direction','Arah pergerakan / putaran drone'],
+['Chiều quay ngược nhau để chống tự xoay','Opposite rotation directions prevent unwanted yaw','Arah putaran bertentangan mengelakkan putaran sendiri'],
+['Tùy chỉnh thông số kỹ thuật','Customize technical parameters','Sesuaikan parameter teknikal'],
+['Kiểu khung','Frame type','Jenis rangka'],
+['Drone Nông Nghiệp Phun Thuốc','Agricultural Spraying Drone','Drone Penyembur Pertanian'],
+['Drone Giao Hàng 6 Cánh','Six-Rotor Delivery Drone','Drone Penghantaran Enam Rotor'],
+['Drone Camera Giám Sát','Surveillance Camera Drone','Drone Kamera Pengawasan'],
+['Drone Soccer Thi Đấu','Drone Soccer Competition','Pertandingan Drone Soccer'],
+['Hexacopter Cơ Bản','Basic Hexacopter','Hexacopter Asas'],
+['Đĩa bay đồng trục','Coaxial flying disc','Piring terbang sepaksi'],
+['Màu vỏ giáp & LED định vị','Body color & status LEDs','Warna badan & LED penunjuk'],
+['Kích thước tổng thể','Overall size','Saiz keseluruhan'],
+['Sải cánh tay đòn','Arm length','Panjang lengan'],
+['Dung lượng Pin LiPo','LiPo battery capacity','Kapasiti bateri LiPo'],
+['Module phụ kiện mở rộng','Expansion accessories','Aksesori tambahan'],
+['Không có','None','Tiada'],
+['Camera Gimbal','Gimbal camera','Kamera gimbal'],
+['Cảm biến LiDAR','LiDAR sensor','Penderia LiDAR'],
+['Thông số Kỹ thuật Ước tính','Estimated technical specifications','Spesifikasi teknikal anggaran'],
+['Khối lượng','Weight','Berat'],
+['Lực nâng tối đa','Maximum lift','Daya angkat maksimum'],
+['Nạp Model 3D','Load 3D model','Muatkan model 3D'],
+['Bấm nạp ngay 4 mẫu Drone thực tế','Load 4 realistic drone models','Muatkan 4 model drone sebenar'],
+['Nông nghiệp','Agriculture','Pertanian'],
+['Giao hàng','Delivery','Penghantaran'],
+['Hoặc tải file .GLB về máy','Or download the .GLB file to your device','Atau muat turun fail .GLB ke peranti anda'],
+['Chọn tệp','Choose file','Pilih fail'],
+['Bay thử Model này','Test-fly this model','Uji penerbangan model ini'],
+['Hoạt động 100%','100% operational','Berfungsi 100%'],
+['Cao:','Altitude:','Ketinggian:'],
+['Tốc độ:','Speed:','Kelajuan:'],
+['Pin:','Battery:','Bateri:'],
+['Ví:','Wallet:','Dompet:'],
+['Sẵn sàng','Ready','Sedia'],
+['Ga:','Throttle:','Pendikit:'],
+['Nghiêng:','Tilt:','Kecondongan:'],
+['Gió:','Wind:','Angin:'],
+['Bằng lái:','Pilot license:','Lesen juruterbang:'],
+['Chưa cấp','Not issued','Belum dikeluarkan'],
+['Tay cầm:','Controller:','Pengawal:'],
+['Chờ kết nối','Waiting for connection','Menunggu sambungan'],
+['Chi tiết','Details','Butiran'],
+['Đổi Nhiệm vụ','Change Mission','Tukar Misi'],
+['Mở Cửa Sổ Full PC','Open Full PC Window','Buka Tetingkap PC Penuh'],
+['Mở rộng màn hình','Expand screen','Luaskan skrin'],
+['Ẩn thông số & HD','Hide telemetry & HUD','Sembunyikan telemetri & HUD'],
+['Màu nền 3D:','3D background color:','Warna latar 3D:'],
+['Điểm:','Score:','Skor:'],
+['Mục tiêu:','Objective:','Objektif:'],
+['Nhiệm vụ Giao hàng','Delivery mission','Misi penghantaran'],
+['Bay tới KHO XANH LÁ nhận kiện hàng','Fly to the GREEN WAREHOUSE to collect the package','Terbang ke GUDANG HIJAU untuk mengambil bungkusan'],
+['Giao tới ĐIỂM TÍM','Deliver to the PURPLE POINT','Hantar ke TITIK UNGU'],
+['KHU ĐÔ THỊ & TRUNG TÂM LOGISTICS GIAO HÀNG','URBAN & DELIVERY LOGISTICS CENTER','PUSAT LOGISTIK BANDAR & PENGHANTARAN'],
+['Camera theo sau drone','Camera follows the drone','Kamera mengikuti drone'],
+['Lái: Làm quen','Flight: Beginner','Penerbangan: Pemula'],
+['Tự giữ độ cao & kháng gió GPS','GPS altitude hold & wind resistance','Kekalkan ketinggian & rintangan angin GPS'],
+['Gắp / Thả Dù','Pick up / Drop cargo','Angkat / Lepaskan kargo'],
+['CHUỖI GHI ĐIỂM','SCORE COMBO','KOMBO SKOR'],
+['BẮT ĐẦU THỬ THÁCH','START CHALLENGE','MULAKAN CABARAN'],
+['DỪNG','STOP','HENTI'],
+['Âm thanh: BẬT','Sound: ON','Bunyi: HIDUP'],
+['Full Bản Đồ','Full Map','Peta Penuh'],
+['Full Màn Hình','Full Screen','Skrin Penuh'],
+['Camera: Góc nhìn thứ 3','Camera: Third-person view','Kamera: Pandangan orang ketiga'],
+['Thủ công: TẮT','Manual: OFF','Manual: MATI'],
+['Cần gạt ảo: TẮT','Virtual joystick: OFF','Kayu bedik maya: MATI'],
+['Cài đặt','Settings','Tetapan'],
+['Tùy chọn & Công cụ Mở rộng','Options & Advanced Tools','Pilihan & Alat Lanjutan'],
+['Đổi góc nhìn Camera','Change camera view','Tukar pandangan kamera'],
+['Ẩn/Hiện thanh thông số kỹ thuật','Show/hide telemetry bar','Paparkan/sembunyikan bar telemetri'],
+['Ẩn/Hiện Cần gạt cảm ứng ảo','Show/hide virtual touch joysticks','Paparkan/sembunyikan kayu bedik sentuh maya'],
+['Chế độ: Làm quen','Mode: Beginner','Mod: Pemula'],
+['Ẩn thông số','Hide telemetry','Sembunyikan telemetri'],
+['Chỉ dẫn nhiệm vụ','Mission guidance','Panduan misi'],
+['Phím tắt điều khiển','Control shortcuts','Pintasan kawalan'],
+['Bản đồ & Nhiệm vụ','Maps & Missions','Peta & Misi'],
+['Chương trình bay','Flight Program','Program Penerbangan'],
+['Nhiệm vụ hiện tại','Current Mission','Misi Semasa'],
+['Lộ trình 12 Cấp','12-Level Roadmap','Pelan 12 Tahap'],
+['Lộ trình 12 cấp','12-Level Roadmap','Pelan 12 Tahap'],
+['CẤP','LEVEL','TAHAP'],
+['TẬP SỰ','TRAINEE','PELATIH'],
+['Đã qua:','Completed:','Selesai:'],
+['Giai đoạn','Stage','Peringkat'],
+['Làm quen Cất cánh & Giao hàng cơ bản','Basic take-off & delivery practice','Latihan asas berlepas & penghantaran'],
+['Không giới hạn giờ','No time limit','Tiada had masa'],
+['Cấp trước','Previous level','Tahap sebelumnya'],
+['Cấp độ tiếp theo','Next level','Tahap seterusnya'],
+['Chọn Bản đồ 3D','Select 3D Map','Pilih Peta 3D'],
+['Nông Trại Thông Minh','Smart Farm','Ladang Pintar'],
+['Địa hình thoáng','Open terrain','Bentuk muka bumi terbuka'],
+['Thành Phố Neon','Neon City','Bandar Neon'],
+['Cao ốc Đô thị','City skyscrapers','Bangunan pencakar langit bandar'],
+['Rừng Núi & Đập Thủy Điện','Mountain Forest & Hydroelectric Dam','Hutan Gunung & Empangan Hidroelektrik'],
+['Gió núi','Mountain winds','Angin gunung'],
+['Trạm Điện Gió & Biển','Wind Farm & Sea','Ladang Angin & Laut'],
+['Gió biển mạnh','Strong sea winds','Angin laut kencang'],
+['Sân Thi Đấu Drone Soccer Quốc Tế','International Drone Soccer Arena','Arena Drone Soccer Antarabangsa'],
+['Sân Sát Hạch Bằng Lái Quốc Tế UAV','International UAV Pilot Test Course','Litar Ujian Lesen Juruterbang UAV Antarabangsa'],
+['Danh sách 12 Nhiệm vụ','12 Missions List','Senarai 12 Misi'],
+['Bấm để chọn','Click to select','Klik untuk memilih'],
+['12 nhiệm vụ','12 missions','12 misi'],
+['Dễ nhất','Easiest','Paling mudah'],
+['Tân binh','Rookie','Pendatang baharu'],
+['Cơ bản','Basic','Asas'],
+['Phổ thông','Standard','Standard'],
+['Thành thạo','Skilled','Mahir'],
+['Nâng cao','Advanced','Lanjutan'],
+['Chuyên nghiệp','Professional','Profesional'],
+['Chuyên gia','Expert','Pakar'],
+['Cao thủ','Master','Mahir'],
+['Đại kiện tướng','Grandmaster','Pakar Agung'],
+['Thử thách EMP','EMP Challenge','Cabaran EMP'],
+['Giao Hàng Trung Tâm Logistics','Logistics Center Delivery','Penghantaran Pusat Logistik'],
+['Phun Thuốc Nông Nghiệp','Agricultural Spraying','Penyemburan Pertanian'],
+['Giao Nông Sản Sạch','Fresh Produce Delivery','Penghantaran Hasil Ladang Segar'],
+['Nông Trại','Farm','Ladang'],
+['Vòng Sáng Neon Trên Cao','Neon Rings in the Sky','Gelang Neon di Udara'],
+['Giao Hàng Siêu Tốc Đô Thị','Urban Express Delivery','Penghantaran Ekspres Bandar'],
+['Khôi Phục Trạm Điện','Power Station Restoration','Pemulihan Stesen Kuasa'],
+['Chữa Cháy Rừng & Cứu Hộ','Forest Firefighting & Rescue','Pemadaman Kebakaran Hutan & Menyelamat'],
+['Giao Thuốc Cấp Cứu Rừng Núi','Emergency Medicine Delivery in the Mountains','Penghantaran Ubat Kecemasan di Hutan Gunung'],
+['Kiểm Định Điện Gió & Mặt Trời','Wind & Solar Inspection','Pemeriksaan Kuasa Angin & Solar'],
+['Tiếp Tế Ngoài Khơi','Offshore Supply','Bekalan Luar Pesisir'],
+['Săn Lõi Dữ Liệu & Né Bẫy','Data Core Hunt & Trap Avoidance','Memburu Teras Data & Mengelak Perangkap'],
+['Thi Đấu Drone Soccer Quốc Tế','International Drone Soccer Match','Perlawanan Drone Soccer Antarabangsa'],
+['Ghi 5 Bàn','Score 5 Goals','Jaringkan 5 Gol'],
+['Sát Hạch Quốc Tế','International Test','Ujian Antarabangsa'],
+['Thi Bằng Lái Drone Hạng A2','A2 Drone Pilot License Test','Ujian Lesen Juruterbang Drone A2'],
+['Điểm sát hạch','Exam score','Skor peperiksaan'],
+['ĐƠN HÀNG DRONE EXPRESS','DRONE EXPRESS ORDER','PESANAN DRONE EXPRESS'],
+['Chờ lấy hàng','Waiting for pickup','Menunggu pengambilan'],
+['Kiện hàng Y tế Nano','Nano Medical Package','Bungkusan Perubatan Nano'],
+['Độ nguyên vẹn kiện hàng','Package integrity','Keutuhan bungkusan'],
+['Cáp Tời','Winch Cable','Kabel Winch'],
+['Gắp / Thả Dù Hàng','Pick Up / Drop Cargo','Angkat / Lepaskan Kargo'],
+['Cất cánh','Take off','Berlepas'],
+['Hạ cánh','Land','Mendarat'],
+['Chờ','Waiting','Menunggu'],
+['Qua vòng / Mục tiêu','Pass through rings / objectives','Lalui gelang / objektif'],
+['Hạ cánh về Helipad','Land at the Helipad','Mendarat di Helipad'],
+['Thưởng nhiệm vụ','Mission reward','Ganjaran misi'],
+['Bấm RUN hoặc BẮT ĐẦU rồi bay xuyên qua các vòng sáng để ghi điểm ngay!','Press RUN or START, then fly through the glowing rings to score!','Tekan RUN atau MULA, kemudian terbang melalui gelang bercahaya untuk memperoleh skor!'],
+['Khối lệnh đã ghép','Assembled code blocks','Blok kod yang telah digabungkan'],
+['Xóa hết','Clear all','Kosongkan semua'],
+['KHI BẤM RUN','WHEN RUN IS PRESSED','APABILA RUN DITEKAN'],
+['Nhật ký chuyến bay','Flight Log','Log Penerbangan'],
+['Chưa chạy chương trình.','Program has not started.','Program belum dimulakan.'],
+['Bước lắp','Assembly step','Langkah pemasangan'],
+['Linh kiện bắt buộc','Required component','Komponen wajib'],
+['Đã lắp','Installed','Dipasang'],
+['Đang lắp','Installing','Sedang dipasang'],
+['Khái niệm:','Concept:','Konsep:'],
+['Chức năng:','Function:','Fungsi:'],
+['Nguyên lý STEM:','STEM Principle:','Prinsip STEM:'],
+['Nguyên lý Vật lý STEM:','STEM Physics Principle:','Prinsip Fizik STEM:'],
+['Câu hỏi STEM:','STEM Question:','Soalan STEM:'],
+['Tháo linh kiện này','Remove this component','Tanggalkan komponen ini'],
+['Đố vui STEM','STEM Quiz','Kuiz STEM'],
+['Đố vui','Quiz','Kuiz'],
+['Bay Lơ Lửng Cân Bằng','Balanced Hover','Melayang Seimbang'],
+['Tổng Lực Nâng','Total Lift Force','Jumlah Daya Angkat'],
+['Trọng lượng','Weight','Berat'],
+['Hướng dẫn nút','Button guide','Panduan butang'],
+['Ẩn tay cầm ảo','Hide virtual controller','Sembunyikan pengawal maya'],
+['CẦN TRÁI','LEFT STICK','KAYU BEDIK KIRI'],
+['CẦN PHẢI','RIGHT STICK','KAYU BEDIK KANAN'],
+['DI CHUYỂN','MOVEMENT','PERGERAKAN'],
+['ĐỘ CAO','ALTITUDE','KETINGGIAN'],
+['Đẩy Lên / Xuống:','Push Up / Down:','Tolak Atas / Bawah:'],
+['Gạt Trái / Phải:','Move Left / Right:','Gerak Kiri / Kanan:'],
+['Bay Tiến tới','Fly forward','Terbang ke hadapan'],
+['Bay Lùi lại','Fly backward','Terbang ke belakang'],
+['Nghiêng trượt ngang','Slide sideways','Gerak condong ke sisi'],
+['Đổi mẫu Drone','Change drone model','Tukar model drone'],
+['Tăng ga Bay Lên','Increase throttle to climb','Tambah pendikit untuk naik'],
+['Giảm ga Hạ Độ Cao','Reduce throttle to descend','Kurangkan pendikit untuk turun'],
+['Xoay mũi Drone sang Trái / Phải','Yaw the drone left / right','Pusing muncung drone ke kiri / kanan'],
+['CÁC NÚT MẶT & CÒ VAI','FACE & SHOULDER BUTTONS','BUTANG MUKA & BAHU'],
+['Khởi động RUN / Bật lái thủ công','Start RUN / enable manual flight','Mulakan RUN / aktifkan penerbangan manual'],
+['Giữ để Phanh khẩn cấp trên không','Hold for emergency mid-air brake','Tahan untuk brek kecemasan di udara'],
+['Bắt đầu Nhiệm vụ / Bài thi','Start Mission / Test','Mulakan Misi / Ujian'],
+['Dừng mô phỏng','Stop simulation','Hentikan simulasi'],
+['Bật / Thoát Toàn màn hình','Enter / Exit full screen','Masuk / Keluar skrin penuh'],
+['Hướng dẫn kết nối Bluetooth nhanh:','Quick Bluetooth connection guide:','Panduan sambungan Bluetooth pantas:'],
+['Ghép đôi Bluetooth:','Bluetooth pairing:','Gandingan Bluetooth:'],
+['Nhấn giữ','Press and hold','Tekan dan tahan'],
+['Nếu đang mở trong khung xem trước:','If opened in the preview frame:','Jika dibuka dalam bingkai pratonton:'],
+['Trung tâm Kết nối Tay cầm PlayStation','PlayStation Controller Connection Center','Pusat Sambungan Pengawal PlayStation'],
+['Đang chờ tín hiệu tay cầm','Waiting for controller signal','Menunggu isyarat pengawal'],
+['Quét & Nhận Tay Cầm','Scan & Detect Controller','Imbas & Kesan Pengawal'],
+['Kết Nối Qua Cổng WebHID','Connect via WebHID','Sambung melalui WebHID'],
+['Cân Chỉnh Tâm 0','Calibrate Center 0','Kalibrasi Pusat 0'],
+['Bật Tay Cầm PS5 Ảo','Enable Virtual PS5 Controller','Aktifkan Pengawal PS5 Maya'],
+['Kiểu cần gạt','Stick mode','Mod kayu bedik'],
+['Chuẩn ánh xạ trục Bluetooth','Bluetooth axis mapping','Pemetaan paksi Bluetooth'],
+['Tự động nhận diện','Auto detect','Kesan secara automatik'],
+['Vùng chết','Deadzone','Zon mati'],
+['BẢNG HƯỚNG DẪN SỬ DỤNG TAY CẦM ĐIỀU KHIỂN DRONE','DRONE CONTROLLER USER GUIDE','PANDUAN PENGGUNA PENGAWAL DRONE'],
+['Đã đảo cần Trái / Phải','Left / Right sticks swapped','Kayu bedik Kiri / Kanan ditukar'],
+['Hướng dẫn kết nối','Connection guide','Panduan sambungan'],
+['Bản đồ','Map','Peta'],
+['Nhiệm vụ','Mission','Misi'],
+['Chương trình','Program','Program'],
+['Cấp độ','Level','Tahap'],
+['Cấp','Level','Tahap'],
+['Bước','Step','Langkah'],
+['Tốc độ','Speed','Kelajuan'],
+['Độ cao','Altitude','Ketinggian'],
+['Pin','Battery','Bateri'],
+['Điểm','Score','Skor'],
+['Gió','Wind','Angin'],
+['Trái','Left','Kiri'],
+['Phải','Right','Kanan'],
+['Cao','High','Tinggi'],
+['Thấp','Low','Rendah'],
+['Tiến','Forward','Ke hadapan'],
+['Lùi','Backward','Ke belakang'],
+['Tắt','OFF','MATI'],
+['Bật','ON','HIDUP'],
+['Lỗi','Error','Ralat'],
+['Đã chuyển ngôn ngữ','Language changed','Bahasa telah ditukar']
+,['📁 Dự án ▾','📁 Project ▾','📁 Projek ▾']
+,['⬇ JSON','⬇ Export JSON','⬇ Eksport JSON']
+,['0% (Đóng)','0% (Closed)','0% (Tertutup)']
+,['🛠️ FPV','🛠️ FPV','🛠️ FPV']
+,['🌾 Nông','🌾 Agri','🌾 Pertanian']
+,['📦 Giao','📦 Delivery','📦 Hantar']
+,['📷 Cam','📷 Camera','📷 Kamera']
+,['⚽ Soccer','⚽ Soccer','⚽ Soccer']
+,['Vòng Đỏ (↻ CW) & Xanh (↺ CCW):','Red (↻ CW) & Green (↺ CCW) Rings:','Gelang Merah (↻ CW) & Hijau (↺ CCW):']
+,['Quadcopter FPV (4 động cơ chữ X)','FPV Quadcopter (4 X-layout motors)','Quadcopter FPV (4 motor susun atur X)']
+,['2200 mAh','2200 mAh','2200 mAh']
+,['Tai thỏ khí động','Aerodynamic antenna ears','Antena aerodinamik']
+,['4 động cơ · 2200 mAh','4 motors · 2200 mAh','4 motor · 2200 mAh']
+,['Dùng lại model dựng bằng code','Use the code-generated model','Gunakan model yang dijana melalui kod']
+,['Bấm một lệnh để thêm vào chương trình. Kéo thả khối bên phải để đổi thứ tự.','Click a command to add it to the program. Drag blocks on the right to reorder them.','Klik arahan untuk menambahkannya ke program. Seret blok di sebelah kanan untuk menyusun semula.']
+,['Các lệnh chạy tuần tự trong mô phỏng, không gửi tới thiết bị thật.','Commands run sequentially in the simulation and are not sent to a real device.','Arahan dijalankan mengikut turutan dalam simulasi dan tidak dihantar ke peranti sebenar.']
+,['⚙ RPM:','⚙ RPM:','⚙ RPM:']
+,['📍 X/Z:','📍 X/Z:','📍 X/Z:']
+,['🎮 Tay cầm PS','🎮 PS Controller','🎮 Pengawal PS']
+,['🖥️ BẤM VÀO ĐÂY ĐỂ PHÓNG TO TOÀN MÀN HÌNH MÁY TÍNH 100% (HOẶC NHẤN PHÍM F)','🖥️ CLICK HERE TO EXPAND TO 100% FULL PC SCREEN (OR PRESS F)','🖥️ KLIK DI SINI UNTUK PAPARAN PENUH PC 100% (ATAU TEKAN F)']
+,['🟢 BƯỚC 1: Bay tới TRẠM KHO XANH LÁ để nhận Đơn #1','🟢 STEP 1: Fly to the GREEN WAREHOUSE STATION to collect Order #1','🟢 LANGKAH 1: Terbang ke STESEN GUDANG HIJAU untuk mengambil Pesanan #1']
+,['Cách 12.0m','Distance: 12.0m','Jarak: 12.0m']
+,['Bộ Điều Khiển Bay FC & ESC','Flight Controller (FC) & ESC','Pengawal Penerbangan (FC) & ESC']
+,['Là tổ hợp bo mạch điện tử trung tâm gồm Bộ điều khiển bay (FC) và Mạch điều tốc (ESC).','A central electronic board assembly consisting of the Flight Controller (FC) and Electronic Speed Controller (ESC).','Gabungan papan elektronik pusat yang terdiri daripada Pengawal Penerbangan (FC) dan Pengawal Kelajuan Elektronik (ESC).']
+,['Bộ não trung tâm đọc cảm biến con quay hồi chuyển để giữ cân bằng cho drone.','The central brain reads gyroscope sensors to keep the drone balanced.','Otak pusat membaca sensor giroskop untuk memastikan drone seimbang.']
+,['Sử dụng thuật toán PID đọc góc nghiêng Pitch/Roll/Yaw hàng nghìn lần mỗi giây để điều chỉnh tốc độ từng động cơ.','The PID algorithm reads Pitch/Roll/Yaw angles thousands of times per second to adjust each motor speed.','Algoritma PID membaca sudut Pitch/Roll/Yaw beribu-ribu kali sesaat untuk melaraskan kelajuan setiap motor.']
+,['4 cột Lực nâng 3D cao bằng nhau • 2 cánh ↻ CW triệt tiêu tự xoay với 2 cánh ↺ CCW ➔ Drone đứng im trên không.','All 4 lift bars are equal • 2 CW propellers counteract the yaw of 2 CCW propellers ➔ the drone hovers in place.','Keempat-empat bar daya angkat sama tinggi • 2 kipas CW mengimbangi putaran 2 kipas CCW ➔ drone terapung pegun.']
+,['Câu hỏi nguyên lý cánh quạt:','Propeller principles question:','Soalan prinsip kipas:']
+,['✕ Đóng','✕ Close','✕ Tutup']
+,['L2 Giảm ga','L2 Reduce throttle','L2 Kurangkan pendikit']
+,['L1 Cam','L1 Camera','L1 Kamera']
+,['D-PAD','D-PAD','D-PAD']
+,['L3: Đổi Drone','L3: Change Drone','L3: Tukar Drone']
+,['PHẢI: CAO / XOAY','RIGHT: ALTITUDE / YAW','KANAN: KETINGGIAN / YAW']
+,['R3: Gắp Hàng','R3: Pick Up Cargo','R3: Angkat Kargo']
+,['R1 HUD','R1 HUD','R1 HUD']
+,['R2 Đệm ga','R2 Throttle','R2 Pendikit']
+,['▶ RUN','▶ RUN','▶ RUN']
+,['🎮 Tay cầm & HD','🎮 Controller & Help','🎮 Pengawal & Bantuan']
+,['📦 GIAO HÀNG','📦 DELIVERY','📦 PENGHANTARAN']
+,['🔬 Bung 3D: TẮT','🔬 Exploded 3D: OFF','🔬 Paparan Terurai 3D: MATI']
+,['🎮 Tay cầm PS: Kết nối','🎮 PS Controller: Connect','🎮 Pengawal PS: Sambung']
+,['🔊 Hiệu ứng âm thanh: BẬT (Phím M)','🔊 Sound effects: ON (M key)','🔊 Kesan bunyi: HIDUP (Kekunci M)']
+,['⛶ Toàn màn hình','⛶ Full screen','⛶ Skrin penuh']
+,['Hỗ trợ Bluetooth Gamepad API, WebHID Sony, Cầu nối vượt khung Canvas & Tay cầm PS5 ảo','Supports Bluetooth Gamepad API, Sony WebHID, Canvas bridge & virtual PS5 controller','Menyokong Bluetooth Gamepad API, Sony WebHID, jambatan Canvas & pengawal PS5 maya']
+,['⚠️ Phát hiện khung xem trước (Iframe Sandbox) đang chặn quyền phần cứng Bluetooth Gamepad!','⚠️ The preview frame (Iframe Sandbox) is blocking Bluetooth Gamepad hardware access!','⚠️ Bingkai pratonton (Iframe Sandbox) menyekat akses perkakasan Bluetooth Gamepad!']
+,['Trình duyệt đang chạy ứng dụng trong khung xem trước giới hạn quyền','The browser is running the app in a restricted preview frame','Pelayar sedang menjalankan aplikasi dalam bingkai pratonton terhad']
+,['nên không cho phép đọc trực tiếp tay cầm Bluetooth trong khung này. Hãy chọn','so direct Bluetooth controller access is blocked in this frame. Choose','jadi akses terus kepada pengawal Bluetooth disekat dalam bingkai ini. Pilih']
+,['1 trong 3 cách khắc phục tức thì','one of the 3 quick fixes below','salah satu daripada 3 penyelesaian pantas di bawah']
+,['bên dưới:','below:','di bawah:']
+,['🚀 Cách 1: Tải & Mở Ngoài Trình Duyệt (Nhận Bluetooth 100%)','🚀 Method 1: Download & Open Outside the Browser (Full Bluetooth Access)','🚀 Cara 1: Muat Turun & Buka di Luar Pelayar (Akses Bluetooth Penuh)']
+,['🔗 Cách 2: Mở Cửa Sổ Cầu Nối Tay Cầm (Popup Bridge)','🔗 Method 2: Open the Controller Bridge Window (Popup Bridge)','🔗 Cara 2: Buka Tetingkap Jambatan Pengawal (Popup Bridge)']
+,['🕹 Cách 3: Bật Tay Cầm PS5 Ảo Ngay Trên Màn Hình','🕹 Method 3: Enable the Virtual PS5 Controller On-Screen','🕹 Cara 3: Aktifkan Pengawal PS5 Maya Pada Skrin']
+,['TRẠNG THÁI KẾT NỐI:','CONNECTION STATUS:','STATUS SAMBUNGAN:']
+,['Sau khi ghép đôi Bluetooth trên máy, hãy bấm','After pairing Bluetooth on your device, click','Selepas memasangkan Bluetooth pada peranti anda, klik']
+,['rồi nhấn nút','then press the button','kemudian tekan butang']
+,['trên tay cầm.','on the controller.','pada pengawal.']
+,['⬇ Tải File .HTML Mở Trực Tiếp (Full Bluetooth)','⬇ Download Standalone .HTML File (Full Bluetooth)','⬇ Muat Turun Fail .HTML Kendiri (Bluetooth Penuh)']
+,['Nút đang bấm:','Pressed button:','Butang ditekan:']
+,['📳 Test Rung Tay Cầm','📳 Test Controller Vibration','📳 Uji Getaran Pengawal']
+,['Chuẩn Standard (Trục RY = Axis 3)','Standard Mapping (RY Axis = Axis 3)','Pemetaan Standard (Paksi RY = Paksi 3)']
+,['Bluetooth Raw PS4/PS5 (Trục RY = Axis 5)','Bluetooth Raw PS4/PS5 (RY Axis = Axis 5)','Bluetooth Raw PS4/PS5 (Paksi RY = Paksi 5)']
+,['Nhấn L3 (Ấn xuống cần trái):','Press L3 (click the left stick):','Tekan L3 (klik kayu bedik kiri):']
+,['Nhấn R3 (Ấn xuống cần phải):','Press R3 (click the right stick):','Tekan R3 (klik kayu bedik kanan):']
+,['🪝 Thả cáp tời Gắp hàng / Thả dù giao hàng','🪝 Use the winch to pick up / drop cargo','🪝 Gunakan winch untuk mengangkat / melepaskan kargo']
+,['Nút ✕ (Cross / A):','✕ Button (Cross / A):','Butang ✕ (Cross / A):']
+,['Nút ○ (Circle / B):','○ Button (Circle / B):','Butang ○ (Circle / B):']
+,['Nút □ (Square / X):','□ Button (Square / X):','Butang □ (Square / X):']
+,['Đổi Lái Làm quen ↔ Lái Thực tế','Switch Beginner ↔ Realistic Flight','Tukar Penerbangan Pemula ↔ Realistik']
+,['Nút △ (Triangle / Y):','△ Button (Triangle / Y):','Butang △ (Triangle / Y):']
+,['L1 / R1:','L1 / R1:','L1 / R1:']
+,['Cò L2 / R2:','L2 / R2 Triggers:','Picu L2 / R2:']
+,['Giữ R2 đệm ga bay lên • Giữ L2 hạ độ cao','Hold R2 to climb • Hold L2 to descend','Tahan R2 untuk naik • Tahan L2 untuk turun']
+,['➕ PHÍM ĐIỀU HƯỚNG D-PAD & CHỨC NĂNG:','➕ D-PAD & FUNCTIONAL SHORTCUTS:','➕ D-PAD & PINTASAN FUNGSI:']
+,['D-Pad Lên (▲) / Xuống (▼):','D-Pad Up (▲) / Down (▼):','D-Pad Atas (▲) / Bawah (▼):']
+,['Đổi nhanh mẫu Drone','Quickly change drone model','Tukar model drone dengan pantas']
+,['Nút SHARE / المس:','SHARE Button:','Butang SHARE:']
+,['Nút OPTIONS / START:','OPTIONS / START Button:','Butang OPTIONS / START:']
+,['3 giây đến khi đèn chớp nhanh, sau đó kết nối trong Bluetooth của máy.','for 3 seconds until the light flashes quickly, then connect in your device Bluetooth settings.','selama 3 saat sehingga lampu berkelip pantas, kemudian sambungkan melalui tetapan Bluetooth peranti.']
+,['Bấm nút màu xanh lá','Click the green button','Klik butang hijau']
+,['để điều khiển ngay trên màn hình.','to control directly on the screen.','untuk mengawal terus pada skrin.']
+,['Mở Cửa Sổ Full 100% Màn Hình Máy Tính (PC)','Open a 100% Full-Screen PC Window','Buka Tetingkap PC Skrin Penuh 100%']
+,['Trình duyệt đang chặn mở tab bật lên (Popup) từ khung xem trước','The browser is blocking pop-up tabs from the preview frame','Pelayar menyekat tab pop-up daripada bingkai pratonton']
+,['Khung xem trước hiện tại giới hạn lệnh mở cửa sổ mới (','The current preview frame restricts opening new windows (','Bingkai pratonton semasa mengehadkan pembukaan tetingkap baharu (']
+,['Mình đã tự động phóng tràn khung 3D hiện tại cho bạn! Để','The current 3D view has been expanded automatically. To','Paparan 3D semasa telah dikembangkan secara automatik. Untuk']
+,['tách hẳn ra cửa sổ Chrome/Edge tràn 100% màn hình máy tính (F11)',', open a separate Chrome/Edge window in 100% full-screen mode (F11)',', buka tetingkap Chrome/Edge berasingan dalam mod skrin penuh 100% (F11)']
+,['📋 Cách 2: Sao chép toàn bộ mã HTML sạch vào Bộ nhớ tạm','📋 Method 2: Copy the clean HTML source to the clipboard','📋 Cara 2: Salin kod HTML bersih ke papan klip']
+,['⛶ Cách 3: tiếp tục dùng chế độ Phóng Tràn Khung Hiện Tại (Phím F)','⛶ Method 3: Continue using the current expanded view (F key)','⛶ Cara 3: Terus gunakan paparan dikembangkan semasa (Kekunci F)']
+,['Khung sườn Carbon (Frame)','Carbon Frame','Rangka Karbon (Frame)']
+,['Chọn ngôn ngữ','Choose language','Pilih bahasa']
+,['ngôn ngữ giao diện','interface language','bahasa antara muka']
+,['Tiếng Việt','Vietnamese','Bahasa Vietnam']
+
+,['Khu Đô Thị & Trung Tâm Logistics Giao Hàng','Urban & Delivery Logistics Center','Pusat Logistik Bandar & Penghantaran']
+,['🕹 Cần gạt ảo: TẮT','🕹 Virtual joystick: OFF','🕹 Kayu bedik maya: MATI']
+,['🧭 Chỉ dẫn nhiệm vụ: BẬT','🧭 Mission guidance: ON','🧭 Panduan misi: HIDUP']
+,['🎮 Camera: Góc nhìn thứ 3','🎮 Camera: Third-person view','🎮 Kamera: Pandangan orang ketiga']
+,['🎮 Thủ công: TẮT','🎮 Manual: OFF','🎮 Manual: MATI']
+,['Làm quen: W/S Tiến-Lùi • A/D Xoay • Space/Shift Cao-Thấp','Beginner: W/S Forward-Backward • A/D Rotate • Space/Shift Altitude','Pemula: W/S Hadapan-Belakang • A/D Putar • Space/Shift Ketinggian']
+,['CẦN TRÁI: DI CHUYỂN (PITCH/ROLL)','LEFT STICK: MOVEMENT (PITCH/ROLL)','KAYU BEDIK KIRI: PERGERAKAN (PITCH/ROLL)']
+,['CẦN PHẢI: ĐỘ CAO / XOAY (GA/YAW)','RIGHT STICK: ALTITUDE / YAW (THROTTLE/YAW)','KAYU BEDIK KANAN: KETINGGIAN / YAW (PENDIKIT/YAW)']
+,['TRÁI: DI CHUYỂN','LEFT: MOVEMENT','KIRI: PERGERAKAN']
+,['PHẢI: CAO / XOAY','RIGHT: ALTITUDE / YAW','KANAN: KETINGGIAN / YAW']
+,['📖 Hướng dẫn nút','📖 Button guide','📖 Panduan butang']
+,['🗺️ Đổi Nhiệm vụ','🗺️ Change Mission','🗺️ Tukar Misi']
+,['🎯 Nhiệm vụ hiện tại','🎯 Current Mission','🎯 Misi Semasa']
+,['🎯 Danh sách 12 Nhiệm vụ (Bấm để chọn):','🎯 12 Missions (Click to select):','🎯 12 Misi (Klik untuk memilih):']
+,['📦 ĐƠN HÀNG DRONE EXPRESS','📦 DRONE EXPRESS ORDER','📦 PESANAN DRONE EXPRESS']
+,['Tải File .HTML Mở Trực Tiếp','Download Standalone .HTML File','Muat Turun Fail .HTML Kendiri']
+,['Cầu Nối Tay Cầm PlayStation Bluetooth','PlayStation Bluetooth Controller Bridge','Jambatan Pengawal Bluetooth PlayStation']
+,['Cần Trái (L-Stick)','Left Stick (L-Stick)','Kayu Bedik Kiri (L-Stick)']
+,['Cần Phải (R-Stick)','Right Stick (R-Stick)','Kayu Bedik Kanan (R-Stick)']
+,['Không có','None','Tiada']
+,['Đã chuyển ngôn ngữ sang Tiếng Việt','Language changed to Vietnamese','Bahasa telah ditukar kepada Bahasa Vietnam']
+
+,['📦 KHU ĐÔ THỊ & TRUNG TÂM LOGISTICS GIAO HÀNG','📦 URBAN & DELIVERY LOGISTICS CENTER','📦 PUSAT LOGISTIK BANDAR & PENGHANTARAN']
+,['🎓 SÂN SÁT HẠCH BẰNG LÁI QUỐC TẾ','🎓 INTERNATIONAL PILOT LICENCE TEST COURSE','🎓 LITAR UJIAN LESEN JURUTERBANG ANTARABANGSA']
+,['🌾 NÔNG TRẠI THÔNG MINH','🌾 SMART FARM','🌾 LADANG PINTAR']
+,['🌲 RỪNG NÚI & THỦY ĐIỆN CỨU HỘ','🌲 MOUNTAIN FOREST & HYDROELECTRIC RESCUE','🌲 HUTAN GUNUNG & PENYELAMATAN HIDROELEKTRIK']
+,['⚡ TRẠM ĐIỆN GIÓ & MẶT TRỜI VEN BIỂN','⚡ COASTAL WIND & SOLAR FARM','⚡ LADANG ANGIN & SOLAR PINGGIR LAUT']
+,['🌆 THÀNH PHỐ NEON (CYBER CITY)','🌆 NEON CITY (CYBER CITY)','🌆 BANDAR NEON (CYBER CITY)']
+,['⚽ SÂN THI ĐẤU DRONE SOCCER QUỐC TẾ (FIDA ARENA)','⚽ INTERNATIONAL DRONE SOCCER ARENA (FIDA ARENA)','⚽ ARENA DRONE SOCCER ANTARABANGSA (FIDA ARENA)']
+,['Giao Hàng Trung Tâm Logistics Drone Express','Drone Express Logistics Center Delivery','Penghantaran Pusat Logistik Drone Express']
+,['Phun thuốc Nông nghiệp Chính xác','Precision Agricultural Spraying','Penyemburan Pertanian Tepat']
+,['Giao Nông sản Sạch — Nông trại','Fresh Produce Delivery — Farm','Penghantaran Hasil Ladang Segar — Ladang']
+,['Vòng sáng Neon — Đô thị','Neon Rings — City','Gelang Neon — Bandar']
+,['Giao hàng Siêu tốc — Đô thị Cyber','Cyber City Express Delivery','Penghantaran Ekspres Bandar Siber']
+,['Khôi phục Trạm điện 70s','Power Station Restoration 70s','Pemulihan Stesen Kuasa 70s']
+,['Chữa cháy Rừng & Cứu hộ SOS','Forest Firefighting & SOS Rescue','Pemadaman Kebakaran Hutan & Penyelamatan SOS']
+,['Giao Thuốc Cấp cứu — Rừng & Thủy điện','Emergency Medicine Delivery — Forest & Hydroelectric Dam','Penghantaran Ubat Kecemasan — Hutan & Empangan Hidroelektrik']
+,['Kiểm định Điện gió & Pin Mặt trời','Wind Turbine & Solar Panel Inspection','Pemeriksaan Turbin Angin & Panel Solar']
+,['Tiếp tế Ngoài khơi — Điện gió & Biển','Offshore Supply — Wind & Sea','Bekalan Luar Pesisir — Angin & Laut']
+,['Săn Lõi Dữ liệu & Né Bẫy EMP','Data Core Hunt & EMP Trap Avoidance','Memburu Teras Data & Mengelak Perangkap EMP']
+,['Thi Đấu Drone Soccer Quốc Tế (5 Bàn)','International Drone Soccer Match (5 Goals)','Perlawanan Drone Soccer Antarabangsa (5 Gol)']
+,['Thi Sát Hạch Bằng Lái Drone Quốc Tế','International Drone Pilot Licence Test','Ujian Lesen Juruterbang Drone Antarabangsa']
+,['🟢 Giai đoạn 1: Không giới hạn giờ • Gió êm 1.2m/s • 4 đơn hàng tăng dần từ thấp/gần tới cao/xa','🟢 Stage 1: No time limit • Calm 1.2m/s wind • 4 deliveries increase from low/near to high/far','🟢 Peringkat 1: Tiada had masa • Angin tenang 1.2m/s • 4 penghantaran meningkat daripada rendah/dekat ke tinggi/jauh']
+,['🟢 Giai đoạn 1: Không giới hạn giờ • Gió nhẹ 1.4m/s • Bay tầm thấp ổn định dọc trục đường thẳng','🟢 Stage 1: No time limit • Light 1.4m/s wind • Stable low-altitude flight along a straight route','🟢 Peringkat 1: Tiada had masa • Angin ringan 1.4m/s • Penerbangan altitud rendah yang stabil sepanjang laluan lurus']
+,['🟢 Giai đoạn 1: Không giới hạn giờ • Làm quen quán tính kiện hàng nông sản từ 1.2kg → 2.2kg','🟢 Stage 1: No time limit • Learn how cargo inertia changes from 1.2kg to 2.2kg','🟢 Peringkat 1: Tiada had masa • Kenali inersia kargo daripada 1.2kg hingga 2.2kg']
+,['🔵 Giai đoạn 2: Không giới hạn giờ • Luyện giữ độ cao 17m–20m xuyên qua 5 cổng vòng sáng đô thị','🔵 Stage 2: No time limit • Practise holding 17m–20m altitude through 5 illuminated city gates','🔵 Peringkat 2: Tiada had masa • Berlatih mengekalkan altitud 17m–20m melalui 5 gerbang bercahaya bandar']
+,['🔵 Giai đoạn 2: Luồn lách giữa các tòa cao ốc • Giao 4 đơn lên sân thượng cao dần (18m → 26m)','🔵 Stage 2: Navigate between skyscrapers • Deliver 4 packages to rooftops rising from 18m to 26m','🔵 Peringkat 2: Bergerak di antara bangunan tinggi • Hantar 4 bungkusan ke bumbung dari 18m hingga 26m']
+,['🔵 Giai đoạn 2: Bắt đầu có đếm ngược (70 giây) • Chạm nạp 4 đỉnh tháp năng lượng ở 4 góc đô thị','🔵 Stage 2: 70-second countdown • Recharge the 4 energy-tower peaks at the city corners','🔵 Peringkat 2: Kiraan detik 70 saat • Cas semula 4 puncak menara tenaga di penjuru bandar']
+,['🟠 Giai đoạn 3: Giới hạn 95 giây • Gió núi 2.4m/s • Đa mục tiêu: Dập lửa rừng & Cứu hộ lòng sông','🟠 Stage 3: 95-second limit • 2.4m/s mountain wind • Multiple objectives: fight forest fires and rescue people by the river','🟠 Peringkat 3: Had 95 saat • Angin gunung 2.4m/s • Pelbagai objektif: padam kebakaran hutan & selamatkan mangsa di sungai']
+,['🟠 Giai đoạn 3: Giới hạn 120 giây • Gió núi 2.4m/s • Giao 3 kiện y tế vượt sông & hẻm núi cao 3.4m → 10.5m','🟠 Stage 3: 120-second limit • 2.4m/s mountain wind • Deliver 3 medical packages across a river and ravine, from 3.4m to 10.5m','🟠 Peringkat 3: Had 120 saat • Angin gunung 2.4m/s • Hantar 3 bungkusan perubatan merentasi sungai dan gaung dari 3.4m hingga 10.5m']
+,['🟠 Giai đoạn 3: Giới hạn 85 giây • Gió biển mạnh 3.6m/s • Tiếp cận sát cánh quạt Tua-bin đang quay (18.6m)','🟠 Stage 3: 85-second limit • Strong 3.6m/s sea wind • Inspect close to a rotating turbine blade (18.6m)','🟠 Peringkat 3: Had 85 saat • Angin laut kencang 3.6m/s • Periksa berhampiran bilah turbin yang sedang berputar (18.6m)']
+,['🔴 Giai đoạn 4: Giới hạn 130 giây • Gió biển 3.6m/s + Hàng nặng 2.0–2.6kg • Giao ra Cảng, Hải Đăng & Đỉnh Tua-bin','🔴 Stage 4: 130-second limit • 3.6m/s sea wind + 2.0–2.6kg heavy cargo • Deliver to the port, lighthouse and turbine peak','🔴 Peringkat 4: Had 130 saat • Angin laut 3.6m/s + kargo berat 2.0–2.6kg • Hantar ke pelabuhan, rumah api & puncak turbin']
+,['🔴 Giai đoạn 4: Giới hạn 80 giây • Mục tiêu di động trên không + 4 Bẫy nhiễu từ EMP đỏ tuần tra','🔴 Stage 4: 80-second limit • Moving aerial targets + 4 roaming red EMP interference traps','🔴 Peringkat 4: Had 80 saat • Sasaran udara bergerak + 4 perangkap gangguan EMP merah yang berkawal']
+,['⚽ Giải Đấu FIDA eSports: 120 giây • Sân lồng trong nhà • Bay qua Vòng Giao Bóng rồi sút xuyên Khung Thành Vòng Tròn đối phương!','⚽ FIDA eSports Tournament: 120 seconds • Indoor cage arena • Fly through the ball pass ring, then shoot through the opponent circular goal!','⚽ Kejohanan eSports FIDA: 120 saat • Arena berkandang tertutup • Terbang melalui gelang hantaran bola, kemudian jaringkan gol pada gawang bulat lawan!']
+,['🏆 Bài Thi Tốt Nghiệp: 12 mốc kỹ thuật (Hình chữ nhật + Vòng Số 8 + Hạ cánh tâm H) • Yêu cầu ≥ 80/100 điểm','🏆 Final Exam: 12 technical checkpoints (Rectangle + Figure Eight + H-pad landing) • Minimum score ≥ 80/100','🏆 Peperiksaan Akhir: 12 checkpoint teknikal (Segi empat tepat + Angka Lapan + Pendaratan di tengah H) • Skor minimum ≥ 80/100']
+,['Cấp 1 (Dễ nhất): Cất cánh từ bãi H, lần lượt giao 4 đơn hàng theo độ khó tăng dần: (1) Biệt thự 4.2m → (2) Bến cảng 4.6m → (3) Bệnh viện 6.2m → (4) Đỉnh Tháp Sky Tower 11.2m!','Level 1 (Easiest): Take off from pad H and deliver 4 orders in increasing difficulty: (1) Villa 4.2m → (2) Port 4.6m → (3) Hospital 6.2m → (4) Sky Tower peak 11.2m!','Tahap 1 (Paling mudah): Berlepas dari pad H dan hantar 4 pesanan mengikut tahap kesukaran: (1) Vila 4.2m → (2) Pelabuhan 4.6m → (3) Hospital 6.2m → (4) Puncak Sky Tower 11.2m!']
+,['Cấp 2 (Dễ): Cất cánh từ bãi H, bay thấp (2m–7m) phun thuốc 5 thửa ruộng khô vàng hai bên đường rồi quay về bãi H hạ cánh!','Level 2 (Easy): Take off from pad H, fly low (2m–7m), spray 5 dry yellow fields along the road, then return to pad H to land!','Tahap 2 (Mudah): Berlepas dari pad H, terbang rendah (2m–7m), sembur 5 petak sawah kering kekuningan di sepanjang jalan, kemudian kembali mendarat di pad H!']
+,['Cấp 3 (Cơ bản): Thu gom 3 kiện Nông sản Hữu cơ theo độ khó tăng dần (từ Nhà kính gần → vượt kênh nước → trạm xe xa) rồi về bãi H!','Level 3 (Basic): Collect 3 organic produce packages in increasing difficulty (near greenhouse → across the canal → distant vehicle station), then return to pad H!','Tahap 3 (Asas): Kumpulkan 3 bungkusan hasil organik mengikut tahap kesukaran (rumah hijau berdekatan → seberangi terusan → stesen kenderaan jauh), kemudian kembali ke pad H!']
+,['Cấp 4 (Phổ thông): Cất cánh từ bãi H, bay xuyên qua 5 cổng vòng sáng trên cao (17m–20m) rồi quay về bãi H hạ cánh!','Level 4 (Standard): Take off from pad H, fly through 5 elevated illuminated gates (17m–20m), then return to pad H to land!','Tahap 4 (Standard): Berlepas dari pad H, terbang melalui 5 gerbang bercahaya di udara (17m–20m), kemudian kembali mendarat di pad H!']
+,['Cấp 5 (Thành thạo): Nhận 4 kiện hàng ở trạm mặt đất XANH LÁ giao lên các sân thượng cao ốc TÍM (18m → 20m → 22m → 26m) rồi về bãi H!','Level 5 (Skilled): Collect 4 packages at the GREEN ground station and deliver them to PURPLE skyscraper rooftops (18m → 20m → 22m → 26m), then return to pad H!','Tahap 5 (Mahir): Ambil 4 bungkusan di stesen tanah HIJAU dan hantar ke bumbung bangunan pencakar langit UNGU (18m → 20m → 22m → 26m), kemudian kembali ke pad H!']
+,['Cấp 6 (Nâng cao): Trong 70 giây, chạm nạp 4 đỉnh tháp năng lượng ĐỎ ở 4 góc thành phố rồi quay về bãi H hạ cánh!','Level 6 (Advanced): Within 70 seconds, recharge the 4 RED energy tower peaks at the city corners, then return to pad H to land!','Tahap 6 (Lanjutan): Dalam 70 saat, cas 4 puncak menara tenaga MERAH di empat penjuru bandar, kemudian kembali mendarat di pad H!']
+,['Cấp 7 (Chuyên nghiệp): Trong 95 giây, dập 3 đám cháy rừng ĐỎ + thả phao 2 điểm SOS trên sông rồi về bãi H hạ cánh!','Level 7 (Professional): Within 95 seconds, extinguish 3 RED forest fires and drop rescue buoys at 2 SOS points on the river, then return to pad H!','Tahap 7 (Profesional): Dalam 95 saat, padamkan 3 kebakaran hutan MERAH dan lepaskan pelampung penyelamat di 2 titik SOS di sungai, kemudian kembali mendarat di pad H!']
+,['Cấp 8 (Chuyên gia): Trong 120 giây, vận chuyển 3 kiện Y tế từ Trạm Kiểm Lâm tới Cầu Sông (3.4m) → Nhà máy Thủy điện (5.6m) → Đỉnh Tháp Canh (10.5m)!','Level 8 (Expert): Within 120 seconds, transport 3 medical packages from the Ranger Station to the River Bridge (3.4m) → Hydroelectric Plant (5.6m) → Watchtower Peak (10.5m)!','Tahap 8 (Pakar): Dalam 120 saat, hantar 3 bungkusan perubatan dari Stesen Renjer ke Jambatan Sungai (3.4m) → Loji Hidroelektrik (5.6m) → Puncak Menara Pengawal (10.5m)!']
+,['Cấp 9 (Cao thủ): Trong 85 giây, chống gió biển 3.6m/s để quét nhiệt 4 điểm lỗi trên Pin mặt trời & đỉnh Tua-bin gió rồi về bãi H!','Level 9 (Master): Within 85 seconds, withstand 3.6m/s sea winds and scan 4 fault points on the solar panels and wind turbine peak, then return to pad H!','Tahap 9 (Mahir): Dalam 85 saat, hadapi angin laut 3.6m/s dan imbas 4 titik kerosakan pada panel solar serta puncak turbin angin, kemudian kembali ke pad H!']
+,['Cấp 10 (Rất khó): Cẩu 3 kiện linh kiện nặng vượt gió biển giao ra Cầu Cảng (2.2m) → Đỉnh Hải Đăng (16.5m) → Đỉnh Tua-bin Gió (19.8m)!','Level 10 (Very Hard): Winch 3 heavy component packages through sea winds and deliver them to the Pier (2.2m) → Lighthouse Peak (16.5m) → Wind Turbine Peak (19.8m)!','Tahap 10 (Sangat Sukar): Angkat 3 bungkusan komponen berat menggunakan winch merentasi angin laut dan hantar ke Jeti (2.2m) → Puncak Rumah Api (16.5m) → Puncak Turbin Angin (19.8m)!']
+,['Cấp 11 (Siêu cấp): Trong 80 giây, thu thập 4 Lõi Dữ liệu Vàng đang bay lượn (né 4 quả cầu EMP ĐỎ) rồi về bãi H hạ cánh!','Level 11 (Super): Within 80 seconds, collect 4 flying Golden Data Cores (avoid 4 RED EMP orbs), then return to pad H to land!','Tahap 11 (Super): Dalam 80 saat, kumpulkan 4 Teras Data Emas yang sedang terbang (elakkan 4 bola EMP MERAH), kemudian kembali mendarat di pad H!']
+,['⚽ Luật FIDA Drone Soccer: Bay qua Vòng Giao Bóng XANH LÁ giữa sân rồi vượt qua 3 Hậu vệ Lồng Cầu Xanh, lao xuyên qua Khung Thành Vòng Tròn ĐỐI PHƯƠNG ở cuối sân để ghi 5 Bàn Thắng!','⚽ FIDA Drone Soccer Rules: Fly through the GREEN center ball-pass ring, get past 3 BLUE cage defenders, then shoot through the OPPONENT circular goal at the far end to score 5 goals!','⚽ Peraturan FIDA Drone Soccer: Terbang melalui gelang hantaran bola HIJAU di tengah gelanggang, lepasi 3 pertahanan sangkar BIRU, kemudian tembus gawang bulat pihak LAWAN di hujung gelanggang untuk menjaringkan 5 gol!']
+,['Cấp 12 (Đỉnh cao): Vượt qua 12 mốc chuẩn quốc tế (Cất cánh → Bay Hình chữ nhật 4 góc → Bay Vòng Số 8 → Hạ cánh tâm H đạt ≥80/100đ)!','Level 12 (Elite): Complete 12 international checkpoints (Take-off → 4-corner rectangle flight → Figure-eight flight → H-pad landing) and score at least 80/100!','Tahap 12 (Elit): Selesaikan 12 checkpoint antarabangsa (Berlepas → Penerbangan segi empat 4 penjuru → Penerbangan angka lapan → Pendaratan di pad H) dan dapatkan sekurang-kurangnya 80/100!']
+
+];
+const APP_I18N_SORTED=APP_I18N_PAIRS.slice().sort((a,b)=>b[0].length-a[0].length);
+const appI18nTextOriginal=new WeakMap(),appI18nTextLast=new WeakMap();
+const appI18nAttrOriginal=new WeakMap(),appI18nAttrLast=new WeakMap();
+function translateAppString(source,language=appLanguage){
+  if(!source||language==='vi')return source;
+  let out=source;
+  for(const pair of APP_I18N_SORTED){
+    const replacement=language==='en'?pair[1]:pair[2];
+    if(replacement&&out.includes(pair[0]))out=out.split(pair[0]).join(replacement);
+  }
+  return out;
+}
+function translateAppTextNode(node){
+  const current=node.nodeValue;
+  const original=appI18nTextOriginal.has(node)&&current===appI18nTextLast.get(node)
+    ?appI18nTextOriginal.get(node):current;
+  appI18nTextOriginal.set(node,original);
+  const translated=translateAppString(original,appLanguage);
+  if(current!==translated)node.nodeValue=translated;
+  appI18nTextLast.set(node,translated);
+}
+function translateAppAttribute(el,name){
+  const current=el.getAttribute(name);
+  if(current===null)return;
+  let originals=appI18nAttrOriginal.get(el),lasts=appI18nAttrLast.get(el);
+  if(!originals){originals={};appI18nAttrOriginal.set(el,originals);}
+  if(!lasts){lasts={};appI18nAttrLast.set(el,lasts);}
+  const original=Object.prototype.hasOwnProperty.call(originals,name)&&current===lasts[name]?originals[name]:current;
+  originals[name]=original;
+  const translated=translateAppString(original,appLanguage);
+  if(current!==translated)el.setAttribute(name,translated);
+  lasts[name]=translated;
+}
+function translateAppTree(node){
+  if(!node)return;
+  if(node.nodeType===Node.TEXT_NODE){
+    const parent=node.parentElement;
+    if(!parent||/^(SCRIPT|STYLE|TEXTAREA|NOSCRIPT|CODE|PRE)$/.test(parent.tagName))return;
+    translateAppTextNode(node);return;
+  }
+  if(node.nodeType!==Node.ELEMENT_NODE)return;
+  if(/^(SCRIPT|STYLE|TEXTAREA|NOSCRIPT|CODE|PRE)$/.test(node.tagName)||node.hasAttribute('data-i18n-skip'))return;
+  for(const name of ['title','aria-label','placeholder','alt'])translateAppAttribute(node,name);
+  for(const child of node.childNodes)translateAppTree(child);
+}
+function setAppLanguage(language,showNotice=true){
+  if(!['vi','en','ms'].includes(language))language='vi';
+  appLanguage=language;document.documentElement.lang=language;
+  try{localStorage.setItem('drone-workshop-language',language);}catch(e){}
+  const picker=$('languageSelect');if(picker&&picker.value!==language)picker.value=language;
+  translateAppTree(document.body);
+  if(showNotice){
+    const notice=language==='en'?'Language changed to English':language==='ms'?'Interface language changed to Bahasa Melayu':'Đã chuyển ngôn ngữ sang Tiếng Việt';
+    toast(notice);
+  }
+}
+function initAppLanguage(){
+  let saved='vi';
+  try{const value=localStorage.getItem('drone-workshop-language');if(['vi','en','ms'].includes(value))saved=value;}catch(e){}
+  const picker=$('languageSelect');if(picker)picker.addEventListener('change',e=>setAppLanguage(e.target.value));
+  setAppLanguage(saved,false);
+  if(window.MutationObserver){
+    const observer=new MutationObserver(records=>{
+      for(const record of records){
+        if(record.type==='characterData')translateAppTextNode(record.target);
+        else if(record.type==='childList')record.addedNodes.forEach(translateAppTree);
+        else if(record.type==='attributes')translateAppAttribute(record.target,record.attributeName);
+      }
+    });
+    observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['title','aria-label','placeholder','alt']});
+  }
+}
+/* End three-language interface */
+
 function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').classList.add('hidden'),2900)}
-function log(s){if($('log').textContent==='Chưa chạy chương trình.')$('log').textContent='';const p=document.createElement('div');p.textContent='• '+s;$('log').appendChild(p);$('log').scrollTop=$('log').scrollHeight}
+function log(s){const logEl=$('log');if(['Chưa chạy chương trình.','Program has not started.','Program belum dimulakan.'].includes(logEl.textContent.trim()))logEl.textContent='';const p=document.createElement('div');p.textContent='• '+s;logEl.appendChild(p);logEl.scrollTop=logEl.scrollHeight}
 let isSidePanelCollapsed=true, showTouchJoysticks=false;
 let stemBgColor='#dbeafe', stemBgLabel='Xanh Lab Sáng';
 try{
@@ -9964,5 +10495,5 @@ $('missionSelect').addEventListener('change',e=>{
 });
 setupJoystick('moveJoy','moveKnob','move');setupJoystick('altJoy','altKnob','alt');setupVirtualPsControls();checkGamepadPermissionStatus();
 $('importFile').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>200000)throw Error('File quá lớn');const p=JSON.parse(await file.text());if(!p||typeof p!=='object'||Array.isArray(p))throw Error('Dữ liệu không hợp lệ');applyProject(p);toast('⬆ Đã nhập dự án')}catch(err){toast('Lỗi nhập JSON: '+err.message)}e.target.value=''});
-window.addEventListener('keydown',e=>{if(e.code==='Escape'&&isCinemaFullscreen){toggleFullMapMode(false);return}if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;if(e.code==='KeyC'&&!e.repeat){cycleCameraMode();return}if(e.code==='KeyV'&&!e.repeat){toggleFlightControlMode();return}if(e.code==='KeyF'&&!e.repeat){toggleFullscreenMode();return}if(e.code==='KeyH'&&!e.repeat){toggleHudVisibility();return}if(e.code==='KeyG'&&!e.repeat){triggerDeliveryWinchAction();return}if(e.code==='KeyX'&&!e.repeat){toggleExplodedView();return}if(e.code==='KeyM'&&!e.repeat){toggleSoundMute();return}if(!sim&&['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){startSimulation();}keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()});window.addEventListener('keyup',e=>keys[e.code]=false);window.addEventListener('blur',()=>keys={});renderPalette();renderBlocks();updateSliders();init3D();setupDronePartRaycaster();updateMissionHud();if(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches)toggleTouchJoysticks(true);setMode('flight');syncSoundButtonsUI();syncFullscreenButtons();window.addEventListener('pointerdown',()=>{if(soundEnabled)ensureAudioContext();},{once:true});setTimeout(resize,150);
+window.addEventListener('keydown',e=>{if(e.code==='Escape'&&isCinemaFullscreen){toggleFullMapMode(false);return}if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;if(e.code==='KeyC'&&!e.repeat){cycleCameraMode();return}if(e.code==='KeyV'&&!e.repeat){toggleFlightControlMode();return}if(e.code==='KeyF'&&!e.repeat){toggleFullscreenMode();return}if(e.code==='KeyH'&&!e.repeat){toggleHudVisibility();return}if(e.code==='KeyG'&&!e.repeat){triggerDeliveryWinchAction();return}if(e.code==='KeyX'&&!e.repeat){toggleExplodedView();return}if(e.code==='KeyM'&&!e.repeat){toggleSoundMute();return}if(!sim&&['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){startSimulation();}keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()});window.addEventListener('keyup',e=>keys[e.code]=false);window.addEventListener('blur',()=>keys={});renderPalette();renderBlocks();updateSliders();init3D();setupDronePartRaycaster();updateMissionHud();if(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches)toggleTouchJoysticks(true);setMode('flight');syncSoundButtonsUI();syncFullscreenButtons();window.addEventListener('pointerdown',()=>{if(soundEnabled)ensureAudioContext();},{once:true});setTimeout(resize,150);initAppLanguage();
 </script></body></html>
