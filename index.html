@@ -1470,6 +1470,7 @@ const $=id=>document.getElementById(id);const clamp=(v,a,b)=>Math.max(a,Math.min
 const DEFAULT={name:'Drone của tôi',model:'quadcopter',color:'#3b82f6',scale:100,arm:1.6,capacity:2200,accessory:'none',blocks:[]};
 let cameraMode='follow', cameraDistance=7, cameraHeight=2.7, cameraSmooth=7;
 const noxGlossMaterialCache=new WeakMap();
+let skyDome=null,skyDomeMaterial=null;
 let externalModel=null, externalModelUrl=null, moveStick={x:0,y:0}, altStick={x:0,y:0}, cityObjects=[];
 let padMove={x:0,y:0}, padAlt={x:0,y:0}, padTriggerThrottle=0, padBraking=false, padConnected=false, padStickMode='mode1', padDeadzone=0.08, prevPadBtns=[];
 let padPolicyBlocked=false, padAxisMapping='auto', padCalib={lx:0,ly:0,rx:0,ry:0}, padScanTimer=0;
@@ -3885,22 +3886,114 @@ function addScoreboardFace(parent){
 }
 
 function createSkyClouds(parent,count=14,minY=28,maxY=40,tint=0xffffff){
-  const cloudMat=new THREE.MeshStandardMaterial({color:tint,roughness:.9,transparent:true,opacity:.86});
-  for(let i=0;i<count;i++){
+  const cloudMat=new THREE.MeshStandardMaterial({color:tint,roughness:1,metalness:0,transparent:true,opacity:.84,depthWrite:false});
+  const shadeMat=new THREE.MeshStandardMaterial({color:0xb8c9da,roughness:1,metalness:0,transparent:true,opacity:.22,depthWrite:false});
+  const puffGeo=new THREE.SphereGeometry(1,18,14);
+  const cloudCount=window.innerWidth<760?Math.min(count,8):count;
+  for(let i=0;i<cloudCount;i++){
     const cg=new THREE.Group();
-    const puffs=3+Math.floor(Math.random()*3);
+    const cloudScale=.82+Math.random()*.56;
+    const puffs=5+Math.floor(Math.random()*4);
     for(let p=0;p<puffs;p++){
-      const r=1.8+Math.random()*1.8;
-      const puff=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),cloudMat);
-      puff.position.set((p-1.5)*2.1,(Math.random()-.5)*.7,(Math.random()-.5)*1.4);
-      puff.scale.y=.62;
+      const r=1.35+Math.random()*1.45;
+      const puff=new THREE.Mesh(puffGeo,p%4===0?shadeMat:cloudMat);
+      puff.position.set((p-(puffs-1)*.5)*1.62,(Math.random()-.5)*.55,(Math.random()-.5)*1.6);
+      puff.scale.set(r*1.22,r*.46,r*.88);
       cg.add(puff);
     }
-    cg.position.set((Math.random()-.5)*140,minY+Math.random()*(maxY-minY),(Math.random()-.5)*140);
-    cg.userData={speed:.6+Math.random()*.8};
+    const underside=new THREE.Mesh(puffGeo,shadeMat);
+    underside.position.set(0,-.55,0);
+    underside.scale.set(3.1,.26,1.55);
+    cg.add(underside);
+    cg.scale.setScalar(cloudScale);
+    cg.position.set((Math.random()-.5)*150,minY+Math.random()*(maxY-minY),(Math.random()-.5)*150);
+    cg.userData={speed:.38+Math.random()*.48,baseY:cg.position.y,phase:Math.random()*Math.PI*2,drift:.12+Math.random()*.16};
     parent.add(cg);
     animatedClouds.push(cg);
   }
+}
+
+function createNoxSkyDome(){
+  if(!scene)return;
+  if(skyDome){if(skyDome.parent!==scene)scene.add(skyDome);return;}
+  const uniforms={
+    uTopColor:{value:new THREE.Color(0x2563b8)},
+    uHorizonColor:{value:new THREE.Color(0xb9e2f2)},
+    uBottomColor:{value:new THREE.Color(0xe6f1ef)},
+    uSunDirection:{value:new THREE.Vector3(-.42,.66,.62).normalize()},
+    uSunColor:{value:new THREE.Color(0xffefcf)},
+    uSunIntensity:{value:1.0},uNight:{value:0.0},uTime:{value:0}
+  };
+  skyDomeMaterial=new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader:[
+      'varying vec3 vSkyDirection;',
+      'void main(){',
+      '  vSkyDirection=normalize(position);',
+      '  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);',
+      '}'
+    ].join('\n'),
+    fragmentShader:[
+      'uniform vec3 uTopColor;',
+      'uniform vec3 uHorizonColor;',
+      'uniform vec3 uBottomColor;',
+      'uniform vec3 uSunDirection;',
+      'uniform vec3 uSunColor;',
+      'uniform float uSunIntensity;',
+      'uniform float uNight;',
+      'uniform float uTime;',
+      '#include <tonemapping_pars_fragment>',
+      '#include <encodings_pars_fragment>',
+      'varying vec3 vSkyDirection;',
+      'void main(){',
+      '  vec3 dir=normalize(vSkyDirection);',
+      '  float height=dir.y;',
+      '  float upper=smoothstep(-0.12,0.72,height);',
+      '  vec3 sky=mix(uHorizonColor,uTopColor,upper);',
+      '  float lower=1.0-smoothstep(-0.34,-0.015,height);',
+      '  sky=mix(sky,uBottomColor,lower*0.58);',
+      '  float sunDot=max(dot(dir,normalize(uSunDirection)),0.0);',
+      '  float sunHalo=pow(sunDot,18.0)*0.13+pow(sunDot,92.0)*0.62+pow(sunDot,3.0)*0.025;',
+      '  sky+=uSunColor*sunHalo*uSunIntensity;',
+      '  vec3 starCell=floor(dir*vec3(480.0,320.0,480.0));',
+      '  float starHash=fract(sin(dot(starCell,vec3(12.9898,78.233,37.719)))*43758.5453);',
+      '  float twinkle=0.58+0.42*sin(uTime*1.35+starHash*31.0);',
+      '  float stars=step(0.9988,starHash)*uNight*smoothstep(0.04,0.48,height)*twinkle;',
+      '  sky+=vec3(0.66,0.78,1.0)*stars*0.9;',
+      '  gl_FragColor=vec4(sky,1.0);',
+      '  #include <tonemapping_fragment>',
+      '  #include <encodings_fragment>',
+      '}'
+    ].join('\n'),
+    side:THREE.BackSide,depthWrite:false,depthTest:false,fog:false
+  });
+  skyDome=new THREE.Mesh(new THREE.SphereGeometry(220,48,28),skyDomeMaterial);
+  skyDome.name='NOX_Atmospheric_Sky';
+  skyDome.frustumCulled=false;
+  skyDome.renderOrder=-1000;
+  scene.add(skyDome);
+}
+
+function setNoxSkyStyle(mapType){
+  if(!skyDomeMaterial)return;
+  const styles={
+    logistics:{top:0x2363b5,horizon:0xbbe5f4,bottom:0xe6f2ef,sun:0xfff0d5,dir:[-.44,.66,.60],glow:1.0,night:0},
+    exam:{top:0x2f73c7,horizon:0xc8e8f7,bottom:0xf0f5f0,sun:0xfff3d8,dir:[-.36,.72,.58],glow:1.0,night:0},
+    farm:{top:0x2879bd,horizon:0xc9ecf7,bottom:0xeaf5e6,sun:0xfff1cf,dir:[-.52,.58,.62],glow:.94,night:0},
+    forest:{top:0x1f5f9c,horizon:0xaed8e9,bottom:0xdcebe4,sun:0xffe7bc,dir:[-.58,.60,.54],glow:.82,night:0},
+    wind:{top:0x126ca0,horizon:0x9edce9,bottom:0xc5e9e6,sun:0xffe4bf,dir:[-.55,.54,.64],glow:.9,night:0},
+    city:{top:0x101a3b,horizon:0x47547f,bottom:0x17243e,sun:0xffa46e,dir:[-.62,.28,.73],glow:.34,night:.34},
+    soccer:{top:0x08101e,horizon:0x18243a,bottom:0x0b1424,sun:0x90cfff,dir:[-.4,.6,.68],glow:.06,night:.72}
+  };
+  const style=styles[mapType]||styles.exam;
+  const u=skyDomeMaterial.uniforms;
+  u.uTopColor.value.setHex(style.top);
+  u.uHorizonColor.value.setHex(style.horizon);
+  u.uBottomColor.value.setHex(style.bottom);
+  u.uSunColor.value.setHex(style.sun);
+  u.uSunDirection.value.set(style.dir[0],style.dir[1],style.dir[2]).normalize();
+  u.uSunIntensity.value=style.glow;
+  u.uNight.value=style.night;
 }
 
 function addBoxCollider(x,z,w,d,h,label='Chướng ngại vật',yMin=0){
@@ -3918,6 +4011,7 @@ function buildEnvironmentMap(mapType){
   if($('mapBadgeTitle'))$('mapBadgeTitle').textContent=info.title+' • Camera theo sau drone';
   scene.background=new THREE.Color(info.sky);
   scene.fog=new THREE.FogExp2(info.fog,info.fogDensity);
+  setNoxSkyStyle(currentMap);
   if(hemiLight){
     hemiLight.color.setHex(info.hemiSky);
     hemiLight.groundColor.setHex(info.hemiGround);
@@ -5852,8 +5946,10 @@ function checkCollectionRings(dt,nowSec){
   animatedMaprotors.forEach((r,idx)=>r.rotation.z+=dt*(1.4+idx*.15));
   lighthouseBeams.forEach(b=>b.rotation.y+=dt*1.1);
   animatedClouds.forEach(c=>{
-    c.position.x+=c.userData.speed*dt;
-    if(c.position.x>85)c.position.x=-85;
+    const u=c.userData||{};
+    c.position.x+=(u.speed||.5)*dt;
+    if(c.position.x>94)c.position.x=-94;
+    if(Number.isFinite(u.baseY))c.position.y=u.baseY+Math.sin(nowSec*.22+(u.phase||0))*(u.drift||.14);
   });
   animatedFoliage.forEach(f=>{
     const sway=Math.sin(nowSec*f.freq+f.phase)*f.amp;
@@ -7367,9 +7463,9 @@ function updateScoreEffects(dt,nowSec){
   }
 }
 
-/* NOX SAFE PBR GLOSS
-   A conservative clearcoat pass for the drone only.
-   No renderer replacement, no custom GLSL, no global tone-mapping changes, and no environment-map dependency.
+/* NOX VISUAL FINISH
+   Targeted clearcoat and Fresnel rim shading for drone materials.
+   The renderer uses ACES tone mapping and sRGB output; no external environment map is required.
 */
 function makeNoxGlossMaterial(source){
   if(!source || source.isMeshBasicMaterial || source.isLineBasicMaterial || source.isPointsMaterial) return source;
@@ -7387,9 +7483,31 @@ function makeNoxGlossMaterial(source){
     // Reduce roughness moderately to create a lacquered highlight without turning
     // carbon, rubber or propellers into mirror-like chrome.
     const rough=Number.isFinite(mat.roughness)?mat.roughness:0.5;
-    mat.roughness=Math.max(0.2,Math.min(rough,rough>0.7?0.55:0.3));
-    mat.clearcoat=Math.max(Number(mat.clearcoat)||0,0.68);
-    mat.clearcoatRoughness=Math.min(Number.isFinite(mat.clearcoatRoughness)?mat.clearcoatRoughness:0.22,0.2);
+    mat.roughness=Math.max(0.18,Math.min(rough,rough>0.72?0.52:0.27));
+    mat.clearcoat=Math.max(Number(mat.clearcoat)||0,0.84);
+    mat.clearcoatRoughness=Math.min(Number.isFinite(mat.clearcoatRoughness)?mat.clearcoatRoughness:0.18,0.16);
+
+    // Subtle cyan-violet Fresnel rim for the NOX lacquer finish.
+    if(!mat.userData.noxIridescentShader){
+      const previousCompile=mat.onBeforeCompile;
+      mat.onBeforeCompile=function(shader,rendererRef){
+        if(typeof previousCompile==='function')previousCompile.call(this,shader,rendererRef);
+        const normalChunk='#include <normal_fragment_maps>';
+        const rimCode=[
+          'vec3 noxViewDir = normalize(vViewPosition);',
+          'float noxFacing = clamp(dot(normalize(normal), noxViewDir), 0.0, 1.0);',
+          'float noxRim = pow(1.0 - noxFacing, 3.1);',
+          'float noxHue = 0.5 + 0.5 * sin(vViewPosition.y * 1.35 + vViewPosition.x * 0.55);',
+          'vec3 noxRimTint = mix(vec3(0.015, 0.34, 0.48), vec3(0.19, 0.075, 0.42), noxHue);',
+          'diffuseColor.rgb += noxRimTint * noxRim * 0.13;'
+        ].join('\n');
+        if(shader.fragmentShader.includes(normalChunk)){
+          shader.fragmentShader=shader.fragmentShader.replace(normalChunk,normalChunk+'\n'+rimCode);
+        }
+      };
+      mat.customProgramCacheKey=function(){return 'nox-iridescent-rim-v2';};
+      mat.userData.noxIridescentShader=true;
+    }
     mat.needsUpdate=true;
 
     noxGlossMaterialCache.set(source,mat);
@@ -7438,15 +7556,37 @@ function init3D(){
     renderer=new THREE.WebGLRenderer({antialias:false});
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,window.innerWidth<760?1.35:1.75));
+  renderer.outputEncoding=THREE.sRGBEncoding;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.12;
   renderer.shadowMap.enabled=window.innerWidth>760;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   el.appendChild(renderer.domElement);
   controls=new THREE.OrbitControls(camera,renderer.domElement);
   controls.enableDamping=true;
   controls.maxPolarAngle=Math.PI/2-.03;
-  hemiLight=new THREE.HemisphereLight(0xffffff,0x1e293b,1.15);
+  hemiLight=new THREE.HemisphereLight(0xe7f5ff,0x26364a,1.28);
   scene.add(hemiLight);
-  dirLight=new THREE.DirectionalLight(0xffffff,1.4);dirLight.position.set(8,16,10);dirLight.castShadow=true;scene.add(dirLight);
+  dirLight=new THREE.DirectionalLight(0xfff2dc,2.0);
+  dirLight.position.set(-10,22,12);
+  dirLight.castShadow=true;
+  dirLight.shadow.mapSize.set(window.innerWidth>1400?2048:1024,window.innerWidth>1400?2048:1024);
+  dirLight.shadow.camera.near=.5;
+  dirLight.shadow.camera.far=110;
+  dirLight.shadow.camera.left=-58;
+  dirLight.shadow.camera.right=58;
+  dirLight.shadow.camera.top=58;
+  dirLight.shadow.camera.bottom=-58;
+  dirLight.shadow.bias=-0.00025;
+  dirLight.shadow.normalBias=.018;
+  scene.add(dirLight);
+  const coolFill=new THREE.DirectionalLight(0x76d7ff,.42);
+  coolFill.position.set(15,8,-14);
+  scene.add(coolFill);
+  const violetRim=new THREE.DirectionalLight(0xa78bfa,.24);
+  violetRim.position.set(-14,10,-12);
+  scene.add(violetRim);
+  createNoxSkyDome();
 
   guideArrow=new THREE.Group();
   const cone=new THREE.Mesh(new THREE.ConeGeometry(.10,.30,12),new THREE.MeshBasicMaterial({color:0xfacc15,transparent:true,opacity:.82}));
@@ -7535,6 +7675,29 @@ function buildDrone(){
     mesh(new THREE.CylinderGeometry(.36,.36,.12,20),new THREE.MeshStandardMaterial({color:0x10b981,emissive:0x059669,emissiveIntensity:.6}),gFc,0,.04,0);
     mesh(new THREE.CylinderGeometry(.38,.52,.14,24),new THREE.MeshStandardMaterial({color:0x22d3ee,emissive:0x06b6d4,emissiveIntensity:.75}),gBat,0,-.12,0);
   }else{
+    // Sculpted aerodynamic canopy, centre shell and FPV camera glass for generated quad/hex models.
+    const canopyMat=new THREE.MeshPhysicalMaterial({
+      color:design.color,metalness:.32,roughness:.22,clearcoat:1,clearcoatRoughness:.12
+    });
+    const canopy=mesh(
+      new THREE.SphereGeometry(.54,32,22,0,Math.PI*2,0,Math.PI*.58),
+      canopyMat,gFc,0,.16,-.045
+    );
+    canopy.scale.set(1.08,.46,1.28);
+    canopy.castShadow=true;
+    canopy.receiveShadow=true;
+    for(const side of [-1,1]){
+      mesh(new THREE.BoxGeometry(.026,.035,.62),accentMat,gFc,side*.43,.185,-.04);
+    }
+    const noseGlassMat=new THREE.MeshPhysicalMaterial({
+      color:0x0b2034,metalness:.72,roughness:.10,clearcoat:1,clearcoatRoughness:.06,
+      emissive:0x063b58,emissiveIntensity:.16
+    });
+    const noseLens=mesh(new THREE.SphereGeometry(.115,24,16),noseGlassMat,gFpv,0,.12,-.83);
+    noseLens.scale.set(1.15,.78,.48);
+    mesh(new THREE.BoxGeometry(.24,.045,.028),silverMat,gFpv,0,.105,-.81);
+    mesh(new THREE.BoxGeometry(.18,.018,.018),new THREE.MeshBasicMaterial({color:0x67e8f9}),gFpv,0,.16,-.845);
+
     // === 1. KHUNG SƯỜN CARBON (gFrame) ===
     mesh(new THREE.BoxGeometry(.64,.045,1.42),carbonMat,gFrame,0,-.07,0);
     mesh(new THREE.BoxGeometry(.88,.045,.66),carbonMat,gFrame,0,-.07,-.04);
@@ -7617,9 +7780,11 @@ function buildDrone(){
       const armSpan=Math.max(.55,dist-rootR);
       const midR=rootR+armSpan/2;
 
-      mesh(new THREE.BoxGeometry(armSpan,.075,.14),carbonMat,armGroup,midR,-.03,0);
-      mesh(new THREE.BoxGeometry(armSpan*.88,.045,.175),darkMetalMat,armGroup,midR,-.03,0);
-      mesh(new THREE.BoxGeometry(armSpan*.82,.022,.05),accentMat,armGroup,midR,.016,0);
+      const armTube=mesh(new THREE.CylinderGeometry(.052,.078,armSpan,14),darkMetalMat,armGroup,midR,.008,0);
+      armTube.rotation.z=Math.PI/2;
+      mesh(new THREE.BoxGeometry(armSpan,.055,.12),carbonMat,armGroup,midR,-.025,0);
+      mesh(new THREE.BoxGeometry(armSpan*.82,.022,.05),accentMat,armGroup,midR,.018,0);
+      mesh(new THREE.BoxGeometry(armSpan*.46,.012,.025),silverMat,armGroup,midR,.034,0);
       mesh(new THREE.BoxGeometry(.13,.092,.185),yellowClipMat,armGroup,rootR+.14,-.025,0);
       mesh(new THREE.CylinderGeometry(.022,.022,.19,8),silverMat,armGroup,rootR+.06,.02,0).rotation.x=Math.PI/2;
 
@@ -7638,8 +7803,14 @@ function buildDrone(){
     motorGroup.userData={baseX:x,baseY:0,baseZ:z,dirX,dirZ};
     mesh(new THREE.CylinderGeometry(.145,.155,.06,16),silverMat,motorGroup,0,.04,0);
     mesh(new THREE.CylinderGeometry(.128,.128,.11,16),copperMat,motorGroup,0,.095,0);
-    mesh(new THREE.CylinderGeometry(.158,.152,.10,18),darkMetalMat,motorGroup,0,.115,0);
-    mesh(new THREE.CylinderGeometry(.162,.162,.025,18),accentMat,motorGroup,0,.08,0);
+    mesh(new THREE.CylinderGeometry(.158,.152,.10,20),darkMetalMat,motorGroup,0,.115,0);
+    mesh(new THREE.CylinderGeometry(.162,.162,.025,20),accentMat,motorGroup,0,.08,0);
+    const motorBezel=mesh(new THREE.TorusGeometry(.135,.012,8,22),silverMat,motorGroup,0,.168,0);
+    motorBezel.rotation.x=Math.PI/2;
+    for(let bolt=0;bolt<4;bolt++){
+      const ba=bolt*Math.PI/2;
+      mesh(new THREE.SphereGeometry(.014,8,6),yellowClipMat,motorGroup,Math.cos(ba)*.12,.17,Math.sin(ba)*.12);
+    }
     gMotors.add(motorGroup);
     gMotors.userData.motorSubGroups.push(motorGroup);
 
@@ -9140,6 +9311,8 @@ function animate(now){
   checkCollectionRings(dt,now/1000);
   updateScoreEffects(dt,now/1000);
   if(cameraMode!=='free'){controls.enabled=false;updateFollowCamera(dt)}else{controls.enabled=true;controls.update()}
+  if(skyDome&&camera)skyDome.position.copy(camera.position);
+  if(skyDomeMaterial)skyDomeMaterial.uniforms.uTime.value=now/1000;
   renderer.render(scene,camera);
   updateTelemetry();
 }
