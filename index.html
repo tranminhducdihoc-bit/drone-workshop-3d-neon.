@@ -3468,7 +3468,7 @@ function toggleFlightControlMode(){
       help.textContent='Thực tế: Nhả ga 3s giữ độ cao → hạ dần • Space/R2 tăng ga • W/S Pitch • Q/E Roll • A/D Yaw • B: Phanh';
     }
     if(reticle)reticle.classList.toggle('hidden',cameraMode!=='fpv');
-    log('🔥 Đã bật Chế độ Lái Thực tế (Không đệm ga drone sẽ tự hạ độ cao do trọng lực)');
+    log('🔥 Đã bật Chế độ Lái Thực tế (Nhả ga giữ độ cao 3 giây, sau đó hạ dần)');
     toast('🔥 Lái Thực tế: Nhả ga giữ độ cao 3 giây, sau đó drone sẽ hạ từ từ!');
   }else{
     flight.vx=0;flight.vy=0;flight.vz=0;flight.pitch=0;flight.roll=0;flight.yawRate=0;
