@@ -3889,7 +3889,8 @@ function createSkyClouds(parent,count=14,minY=28,maxY=40,tint=0xffffff){
   const cloudMat=new THREE.MeshStandardMaterial({color:tint,roughness:1,metalness:0,transparent:true,opacity:.84,depthWrite:false});
   const shadeMat=new THREE.MeshStandardMaterial({color:0xb8c9da,roughness:1,metalness:0,transparent:true,opacity:.22,depthWrite:false});
   const puffGeo=new THREE.SphereGeometry(1,18,14);
-  for(let i=0;i<count;i++){
+  const cloudCount=window.innerWidth<760?Math.min(count,8):count;
+  for(let i=0;i<cloudCount;i++){
     const cg=new THREE.Group();
     const cloudScale=.82+Math.random()*.56;
     const puffs=5+Math.floor(Math.random()*4);
@@ -7462,9 +7463,9 @@ function updateScoreEffects(dt,nowSec){
   }
 }
 
-/* NOX SAFE PBR GLOSS
-   A conservative clearcoat pass for the drone only.
-   No renderer replacement, no custom GLSL, no global tone-mapping changes, and no environment-map dependency.
+/* NOX VISUAL FINISH
+   Targeted clearcoat and Fresnel rim shading for drone materials.
+   The renderer uses ACES tone mapping and sRGB output; no external environment map is required.
 */
 function makeNoxGlossMaterial(source){
   if(!source || source.isMeshBasicMaterial || source.isLineBasicMaterial || source.isPointsMaterial) return source;
