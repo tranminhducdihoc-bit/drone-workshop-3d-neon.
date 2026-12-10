@@ -7581,6 +7581,7 @@ function init3D(){
   dirLight.shadow.camera.right=32;
   dirLight.shadow.camera.top=32;
   dirLight.shadow.camera.bottom=-32;
+  dirLight.shadow.camera.updateProjectionMatrix();
   dirLight.shadow.bias=-0.00018;
   dirLight.shadow.normalBias=.012;
   scene.add(dirLight);
