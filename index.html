@@ -9493,11 +9493,11 @@ function createLogisticsMap(){
     }
   }
   function verticalRoad(x,z1,z2,width=4.8){
-    const length=z2-z1,cz=(z1+z2)/2;
+    const length=Math.abs(z2-z1),cz=(z1+z2)/2;
     mesh(new THREE.BoxGeometry(width,.10,length),roadMat,mapGroup,x,.025,cz);
     mesh(new THREE.BoxGeometry(.10,.025,length),whiteLine,mapGroup,x-width/2+.22,.09,cz);
     mesh(new THREE.BoxGeometry(.10,.025,length),whiteLine,mapGroup,x+width/2-.22,.09,cz);
-    for(let z=z1+1.5;z<z2-1;z+=4.6){
+    for(let z=Math.min(z1,z2)+1.5;z<Math.max(z1,z2)-1;z+=4.6){
       mesh(new THREE.BoxGeometry(.12,.025,2.0),yellowLine,mapGroup,x,.095,z);
     }
   }
