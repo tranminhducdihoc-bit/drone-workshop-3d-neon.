@@ -9072,6 +9072,157 @@ function syncVehicleHeading(v){
   else if(u.axis==='x')v.rotation.y=(u.dir>0?Math.PI/2:-Math.PI/2);
 }
 
+function createVehicleWheel(parent,x,y,z,radius,width,tireMat,rimMat){
+  const wheel=new THREE.Group();wheel.position.set(x,y,z);
+  const tyre=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,width,28,1),tireMat);
+  tyre.rotation.z=Math.PI/2;tyre.castShadow=true;tyre.receiveShadow=true;wheel.add(tyre);
+  for(let k=0;k<20;k++){
+    const a=k/20*Math.PI*2;
+    const tread=new THREE.Mesh(new THREE.BoxGeometry(width*1.04,.052,.09),tireMat);
+    tread.position.set(0,Math.cos(a)*(radius+.002),Math.sin(a)*(radius+.002));tread.rotation.x=a;wheel.add(tread);
+  }
+  for(const side of [-1,1]){
+    const disc=new THREE.Mesh(new THREE.CylinderGeometry(radius*.59,radius*.59,width*1.035,24),rimMat);
+    disc.rotation.z=Math.PI/2;disc.position.x=side*width*.035;wheel.add(disc);
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(radius*.43,radius*.055,8,24),rimMat);
+    ring.rotation.y=Math.PI/2;ring.position.x=side*width*.53;wheel.add(ring);
+    const hub=new THREE.Mesh(new THREE.CylinderGeometry(radius*.17,radius*.17,width*1.10,16),new THREE.MeshStandardMaterial({color:0x94a3b8,metalness:.82,roughness:.22}));
+    hub.rotation.z=Math.PI/2;hub.position.x=side*width*.07;wheel.add(hub);
+  }
+  parent.add(wheel);
+  if(!parent.userData.wheels)parent.userData.wheels=[];
+  parent.userData.wheels.push({mesh:wheel,radius});
+  return wheel;
+}
+
+function createRealisticRoadCar(colorHex){
+  const car=new THREE.Group();
+  const paint=new THREE.MeshStandardMaterial({color:colorHex,metalness:.68,roughness:.24});
+  const paintDark=new THREE.MeshStandardMaterial({color:new THREE.Color(colorHex).multiplyScalar(.68),metalness:.58,roughness:.3});
+  const glass=new THREE.MeshStandardMaterial({color:0x152536,metalness:.32,roughness:.12,transparent:true,opacity:.88});
+  const rubber=new THREE.MeshStandardMaterial({color:0x111827,roughness:.94});
+  const alloy=new THREE.MeshStandardMaterial({color:0xcbd5e1,metalness:.88,roughness:.22});
+  const black=new THREE.MeshStandardMaterial({color:0x101820,metalness:.35,roughness:.5});
+  const chrome=new THREE.MeshStandardMaterial({color:0xdbe4ea,metalness:.92,roughness:.18});
+  const headLamp=new THREE.MeshStandardMaterial({color:0xf8fafc,emissive:0xdbeafe,emissiveIntensity:.75,roughness:.16});
+  const tailLamp=new THREE.MeshStandardMaterial({color:0xb91c1c,emissive:0xef4444,emissiveIntensity:.42,roughness:.25});
+  mesh(new THREE.BoxGeometry(1.52,.34,2.88),black,car,0,.43,0);
+  mesh(new THREE.BoxGeometry(1.58,.43,2.62),paint,car,0,.60,-.02);
+  mesh(new THREE.BoxGeometry(1.49,.17,.92),paint,car,0,.82,.86);
+  mesh(new THREE.BoxGeometry(1.47,.16,.58),paintDark,car,0,.79,-1.04);
+  mesh(new THREE.BoxGeometry(1.56,.13,.14),paintDark,car,0,.38,1.42);
+  mesh(new THREE.BoxGeometry(1.56,.13,.14),paintDark,car,0,.38,-1.42);
+  mesh(new THREE.BoxGeometry(1.27,.62,1.52),paintDark,car,0,.96,-.10);
+  mesh(new THREE.BoxGeometry(1.18,.11,1.28),paint,car,0,1.30,-.12);
+  const frontGlass=mesh(new THREE.BoxGeometry(1.13,.39,.035),glass,car,0,1.03,.63);frontGlass.rotation.x=-.38;
+  const rearGlass=mesh(new THREE.BoxGeometry(1.10,.34,.035),glass,car,0,1.02,-.84);rearGlass.rotation.x=.42;
+  for(const side of [-1,1]){
+    mesh(new THREE.BoxGeometry(.035,.32,.60),glass,car,side*.651,1.02,.10);
+    mesh(new THREE.BoxGeometry(.035,.30,.48),glass,car,side*.651,1.02,-.49);
+    mesh(new THREE.BoxGeometry(.06,.53,.075),paint,car,side*.66,.96,-.21);
+    mesh(new THREE.BoxGeometry(.07,.12,.18),paintDark,car,side*.78,.91,.57);
+    mesh(new THREE.BoxGeometry(.16,.07,.10),glass,car,side*.80,.96,.58);
+    mesh(new THREE.BoxGeometry(.035,.035,.23),chrome,car,side*.78,.66,-.05);
+    mesh(new THREE.BoxGeometry(.035,.035,.23),chrome,car,side*.78,.66,-.56);
+  }
+  mesh(new THREE.BoxGeometry(.66,.20,.035),black,car,0,.59,1.47);
+  for(let k=0;k<5;k++)mesh(new THREE.BoxGeometry(.56,.018,.045),chrome,car,0,.52+k*.035,1.49);
+  mesh(new THREE.BoxGeometry(1.58,.13,.16),black,car,0,.36,1.48);
+  mesh(new THREE.BoxGeometry(1.58,.13,.16),black,car,0,.36,-1.47);
+  for(const side of [-1,1]){
+    mesh(new THREE.BoxGeometry(.30,.13,.045),headLamp,car,side*.54,.72,1.47);
+    mesh(new THREE.BoxGeometry(.26,.12,.05),tailLamp,car,side*.55,.70,-1.46);
+    mesh(new THREE.BoxGeometry(.10,.055,.045),new THREE.MeshStandardMaterial({color:0xfbbf24,emissive:0xf59e0b,emissiveIntensity:.28}),car,side*.69,.67,1.46);
+    mesh(new THREE.BoxGeometry(.05,.09,.22),chrome,car,side*.79,.58,.05);
+    for(const z of [-.91,.91])createVehicleWheel(car,side*.79,.38,z,.34,.22,rubber,alloy);
+  }
+  mesh(new THREE.BoxGeometry(.48,.095,.035),new THREE.MeshStandardMaterial({color:0xe5e7eb,metalness:.5,roughness:.4}),car,0,.48,1.50);
+  mesh(new THREE.BoxGeometry(.48,.095,.035),new THREE.MeshStandardMaterial({color:0xe5e7eb,metalness:.5,roughness:.4}),car,0,.48,-1.50);
+  car.userData.vehicleType='car';return car;
+}
+
+function createRealisticDeliveryTruck(colorHex){
+  const truck=new THREE.Group();
+  const paint=new THREE.MeshStandardMaterial({color:colorHex,metalness:.48,roughness:.3});
+  const cargoPaint=new THREE.MeshStandardMaterial({color:0xe5e7eb,metalness:.28,roughness:.48});
+  const glass=new THREE.MeshStandardMaterial({color:0x172b3b,metalness:.25,roughness:.13,transparent:true,opacity:.86});
+  const rubber=new THREE.MeshStandardMaterial({color:0x111827,roughness:.96});
+  const alloy=new THREE.MeshStandardMaterial({color:0xb8c4ce,metalness:.82,roughness:.27});
+  const dark=new THREE.MeshStandardMaterial({color:0x111827,metalness:.45,roughness:.42});
+  const lamp=new THREE.MeshStandardMaterial({color:0xf8fafc,emissive:0xdbeafe,emissiveIntensity:.8});
+  const red=new THREE.MeshStandardMaterial({color:0xdc2626,emissive:0x7f1d1d,emissiveIntensity:.35});
+  mesh(new THREE.BoxGeometry(1.56,.28,3.75),dark,truck,0,.48,-.05);
+  mesh(new THREE.BoxGeometry(1.62,1.32,2.05),cargoPaint,truck,0,1.20,-.72);
+  mesh(new THREE.BoxGeometry(1.67,.09,2.10),alloy,truck,0,1.87,-.72);
+  for(const side of [-1,1]){
+    mesh(new THREE.BoxGeometry(.045,1.27,.06),alloy,truck,side*.83,1.20,-1.70);
+    mesh(new THREE.BoxGeometry(.045,1.27,.06),alloy,truck,side*.83,1.20,.28);
+    for(let k=0;k<8;k++)mesh(new THREE.BoxGeometry(.025,1.12,.025),alloy,truck,side*.835,1.20,-1.52+k*.225);
+  }
+  mesh(new THREE.BoxGeometry(1.60,1.18,.08),new THREE.MeshStandardMaterial({color:0xcbd5e1,roughness:.55}),truck,0,1.20,-1.78);
+  mesh(new THREE.BoxGeometry(1.60,.07,.09),alloy,truck,0,.57,-1.78);
+  mesh(new THREE.BoxGeometry(1.52,.58,1.02),paint,truck,0,.76,1.12);
+  mesh(new THREE.BoxGeometry(1.48,.18,.55),paint,truck,0,1.10,1.36);
+  mesh(new THREE.BoxGeometry(1.34,.42,.04),glass,truck,0,.91,1.65);
+  for(const side of [-1,1]){
+    mesh(new THREE.BoxGeometry(.035,.36,.50),glass,truck,side*.77,.89,1.11);
+    mesh(new THREE.BoxGeometry(.055,.55,.07),dark,truck,side*.78,.84,.88);
+    mesh(new THREE.BoxGeometry(.06,.48,.07),paint,truck,side*.78,.86,1.38);
+    mesh(new THREE.BoxGeometry(.18,.08,.12),paint,truck,side*.86,.88,1.45);
+    mesh(new THREE.BoxGeometry(.19,.07,.06),glass,truck,side*.88,.92,1.46);
+    mesh(new THREE.BoxGeometry(.035,.26,.13),alloy,truck,side*.79,.61,.85);
+  }
+  mesh(new THREE.BoxGeometry(1.58,.16,.18),dark,truck,0,.43,1.67);
+  mesh(new THREE.BoxGeometry(.72,.25,.035),dark,truck,0,.67,1.68);
+  for(let k=0;k<5;k++)mesh(new THREE.BoxGeometry(.62,.022,.04),alloy,truck,0,.58+k*.04,1.70);
+  for(const side of [-1,1]){
+    mesh(new THREE.BoxGeometry(.28,.13,.045),lamp,truck,side*.55,.83,1.69);
+    mesh(new THREE.BoxGeometry(.13,.21,.05),red,truck,side*.72,.87,-1.81);
+    createVehicleWheel(truck,side*.83,.42,-1.15,.38,.25,rubber,alloy);
+    createVehicleWheel(truck,side*.83,.42,1.15,.38,.25,rubber,alloy);
+  }
+  mesh(new THREE.BoxGeometry(1.68,.14,.16),dark,truck,0,.34,1.73);
+  truck.userData.vehicleType='truck';return truck;
+}
+
+function createRealisticTractor(colorHex){
+  const tractor=new THREE.Group();
+  const paint=new THREE.MeshStandardMaterial({color:colorHex,metalness:.42,roughness:.32});
+  const darkPaint=new THREE.MeshStandardMaterial({color:new THREE.Color(colorHex).multiplyScalar(.72),metalness:.38,roughness:.4});
+  const glass=new THREE.MeshStandardMaterial({color:0x183246,metalness:.26,roughness:.16,transparent:true,opacity:.78});
+  const rubber=new THREE.MeshStandardMaterial({color:0x171b20,roughness:.98});
+  const rim=new THREE.MeshStandardMaterial({color:0xb8a66a,metalness:.78,roughness:.3});
+  const metal=new THREE.MeshStandardMaterial({color:0x64748b,metalness:.82,roughness:.3});
+  const lamp=new THREE.MeshStandardMaterial({color:0xfef3c7,emissive:0xfbbf24,emissiveIntensity:.38});
+  mesh(new THREE.BoxGeometry(1.18,.32,2.85),metal,tractor,0,.42,.03);
+  mesh(new THREE.BoxGeometry(1.14,.62,1.50),paint,tractor,0,.76,.83);
+  mesh(new THREE.BoxGeometry(1.10,.16,.22),darkPaint,tractor,0,.50,1.60);
+  mesh(new THREE.BoxGeometry(.86,.38,.045),new THREE.MeshStandardMaterial({color:0x18212b,metalness:.45,roughness:.48}),tractor,0,.73,1.60);
+  for(let k=0;k<7;k++)mesh(new THREE.BoxGeometry(.72,.022,.05),metal,tractor,0,.56+k*.05,1.63);
+  for(const side of [-1,1]){
+    mesh(new THREE.BoxGeometry(.12,.08,.12),lamp,tractor,side*.47,.98,1.60);
+    for(let k=0;k<4;k++)mesh(new THREE.BoxGeometry(.018,.24,.018),metal,tractor,side*.59,.77,.42+k*.23);
+  }
+  mesh(new THREE.BoxGeometry(1.12,.78,1.10),glass,tractor,0,1.50,-.55);
+  mesh(new THREE.BoxGeometry(1.34,.14,1.34),paint,tractor,0,1.99,-.55);
+  for(const side of [-1,1]){
+    mesh(new THREE.BoxGeometry(.085,.88,.10),paint,tractor,side*.60,1.52,-1.06);
+    mesh(new THREE.BoxGeometry(.085,.88,.10),paint,tractor,side*.60,1.52,-.04);
+    mesh(new THREE.BoxGeometry(.06,.06,.28),metal,tractor,side*.69,1.22,-.26);
+    mesh(new THREE.BoxGeometry(.16,.10,.14),paint,tractor,side*.76,1.14,-.23);
+    mesh(new THREE.BoxGeometry(.20,.09,.54),metal,tractor,side*.78,.66,-.62);
+    mesh(new THREE.BoxGeometry(.20,.08,.40),metal,tractor,side*.70,.42,.95);
+    mesh(new THREE.BoxGeometry(.24,.11,1.06),darkPaint,tractor,side*.88,1.05,-.65);
+    createVehicleWheel(tractor,side*.82,.60,-.66,.58,.32,rubber,rim);
+    createVehicleWheel(tractor,side*.74,.39,.98,.38,.27,rubber,rim);
+  }
+  mesh(new THREE.BoxGeometry(1.00,.08,.035),glass,tractor,0,1.54,-1.12);
+  mesh(new THREE.BoxGeometry(1.00,.08,.035),glass,tractor,0,1.54,.02);
+  mesh(new THREE.CylinderGeometry(.045,.055,.92,10),metal,tractor,.43,1.43,1.15);
+  mesh(new THREE.CylinderGeometry(.065,.065,.10,10),darkPaint,tractor,.43,1.91,1.15);
+  tractor.userData.vehicleType='tractor';return tractor;
+}
+
 function getHelipadTexture(){
   if(helipadTex)return helipadTex;
   const c=document.createElement('canvas');
@@ -9413,12 +9564,9 @@ function createLogisticsMap(){
     {axis:'x',laneZ:-32,dir:-1,start:16,color:0x38bdf8}
   ];
   truckRoutes.forEach((rt,idx)=>{
-    const tr=new THREE.Group();
-    mesh(new THREE.BoxGeometry(1.35,1.15,2.4),new THREE.MeshStandardMaterial({color:0xf8fafc,roughness:.4}),tr,0,.75,-.2);
-    mesh(new THREE.BoxGeometry(1.4,.35,2.45),new THREE.MeshStandardMaterial({color:rt.color}),tr,0,1.15,-.2);
-    mesh(new THREE.BoxGeometry(1.25,.85,.95),new THREE.MeshStandardMaterial({color:rt.color,roughness:.3}),tr,0,.6,1.45);
+    const tr=createRealisticDeliveryTruck(rt.color);
     tr.position.set(rt.start,.03,rt.laneZ);
-    tr.userData={axis:rt.axis,dir:rt.dir,speed:4.2+idx*.8,min:-22,max:22};
+    tr.userData={...tr.userData,axis:rt.axis,dir:rt.dir,speed:4.2+idx*.8,min:-22,max:22};
     syncVehicleHeading(tr);
     mapGroup.add(tr);
     animatedVehicles.push(tr);
@@ -9555,15 +9703,10 @@ function createCity(){
     {axis:'x',laneZ:21.0,dir:1,start:-15},{axis:'x',laneZ:19.0,dir:-1,start:40}
   ];
   carRoutes.forEach((rt,i)=>{
-    const car=new THREE.Group();
-    const cMat=new THREE.MeshStandardMaterial({color:carColors[i%carColors.length],metalness:.6,roughness:.25});
-    mesh(new THREE.BoxGeometry(1.1,.42,2.1),cMat,car,0,.32,0);
-    mesh(new THREE.BoxGeometry(.92,.34,1.1),new THREE.MeshStandardMaterial({color:0x0f172a,metalness:.8,roughness:.1}),car,0,.64,-.12);
-    mesh(new THREE.BoxGeometry(.85,.1,.06),new THREE.MeshBasicMaterial({color:0xffffff}),car,0,.34,1.06);
-    mesh(new THREE.BoxGeometry(.85,.1,.06),new THREE.MeshBasicMaterial({color:0xef4444}),car,0,.34,-1.06);
+    const car=createRealisticRoadCar(carColors[i%carColors.length]);
     if(rt.axis==='z')car.position.set(rt.laneX,.03,rt.start);
     else car.position.set(rt.start,.03,rt.laneZ);
-    car.userData={axis:rt.axis,dir:rt.dir,speed:6.5+(i%3)*1.4,min:-66,max:66};
+    car.userData={...car.userData,axis:rt.axis,dir:rt.dir,speed:6.5+(i%3)*1.4,min:-66,max:66};
     syncVehicleHeading(car);
     mapGroup.add(car);
     animatedVehicles.push(car);
@@ -9662,31 +9805,13 @@ function createFarmMap(){
   mesh(new THREE.BoxGeometry(6.8,.75,.2),woodMat,mapGroup,-28,.68,-16.3);
 
   for(let i=0;i<2;i++){
-    const tractor=new THREE.Group();
-    const bodyMat=new THREE.MeshStandardMaterial({color:i===0?0xdc2626:0x16a34a,roughness:.4});
-    const tireMat=new THREE.MeshStandardMaterial({color:0x1e293b,roughness:.9});
-    const rimMat=new THREE.MeshStandardMaterial({color:0xfacc15});
-    mesh(new THREE.BoxGeometry(1.15,.72,2.1),bodyMat,tractor,0,.68,.1);
-    mesh(new THREE.BoxGeometry(.95,.42,.08),new THREE.MeshBasicMaterial({color:0xfef08a}),tractor,0,.68,1.16);
-    mesh(new THREE.CylinderGeometry(.07,.07,.85,8),tireMat,tractor,.42,1.35,.65);
-    mesh(new THREE.BoxGeometry(1.22,.85,1.05),new THREE.MeshStandardMaterial({color:0xe0f2fe,transparent:true,opacity:.75}),tractor,0,1.42,-.45);
-    mesh(new THREE.BoxGeometry(1.32,.12,1.15),bodyMat,tractor,0,1.88,-.45);
-    for(const sx of [-.75,.75]){
-      const rw=mesh(new THREE.CylinderGeometry(.56,.56,.36,16),tireMat,tractor,sx,.56,-.55);
-      rw.rotation.z=Math.PI/2;
-      const rrim=mesh(new THREE.CylinderGeometry(.28,.28,.38,12),rimMat,tractor,sx,.56,-.55);
-      rrim.rotation.z=Math.PI/2;
-      const fw=mesh(new THREE.CylinderGeometry(.36,.36,.28,14),tireMat,tractor,sx,.36,.78);
-      fw.rotation.z=Math.PI/2;
-      const frim=mesh(new THREE.CylinderGeometry(.18,.18,.3,10),rimMat,tractor,sx,.36,.78);
-      frim.rotation.z=Math.PI/2;
-    }
+    const tractor=createRealisticTractor(i===0?0xdc2626:0x16a34a);
     if(i===0){
       tractor.position.set(1.1,.03,-55);
-      tractor.userData={axis:'z',dir:1,speed:3.2,min:-64,max:-24};
+      tractor.userData={...tractor.userData,axis:'z',dir:1,speed:3.2,min:-64,max:-24};
     }else{
       tractor.position.set(12,.03,-19);
-      tractor.userData={axis:'x',dir:1,speed:2.9,min:7,max:44};
+      tractor.userData={...tractor.userData,axis:'x',dir:1,speed:2.9,min:7,max:44};
     }
     syncVehicleHeading(tractor);
     mapGroup.add(tractor);
@@ -10973,6 +11098,10 @@ function checkCollectionRings(dt,nowSec){
   });
   animatedVehicles.forEach(v=>{
     const u=v.userData;
+    if(u.wheels){
+      const direction=u.dir||1;
+      u.wheels.forEach(w=>{w.mesh.rotation.x+=direction*u.speed*dt/Math.max(.18,w.radius);});
+    }
     v.position[u.axis]+=u.dir*u.speed*dt;
     if(v.position[u.axis]>=u.max){
       v.position[u.axis]=u.max;
