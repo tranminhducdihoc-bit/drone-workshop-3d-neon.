@@ -9688,6 +9688,125 @@ function createLogisticsMap(){
     animatedVehicles.push(tr);
   });
 
+  // Small commercial frontage makes the district feel lived-in without blocking flight lanes.
+  const shopBodies=[
+    new THREE.MeshStandardMaterial({color:0xd9d1bf,roughness:.7}),
+    new THREE.MeshStandardMaterial({color:0xc5d5d5,roughness:.65}),
+    new THREE.MeshStandardMaterial({color:0xe2d1b8,roughness:.7}),
+    new THREE.MeshStandardMaterial({color:0xd2d9cf,roughness:.68})
+  ];
+  const shopGlass=new THREE.MeshStandardMaterial({color:0x5b8790,metalness:.25,roughness:.2});
+  const shopFrame=new THREE.MeshStandardMaterial({color:0x334957,metalness:.48,roughness:.34});
+  const shopSignMats=[
+    new THREE.MeshStandardMaterial({color:0xb76b47,roughness:.48}),
+    new THREE.MeshStandardMaterial({color:0x467e88,roughness:.42}),
+    new THREE.MeshStandardMaterial({color:0x9b8052,roughness:.52}),
+    new THREE.MeshStandardMaterial({color:0x5b8666,roughness:.5})
+  ];
+  const shopXs=[-31,-19,19,31];
+  shopXs.forEach((x,i)=>{
+    const z=10.0,g=new THREE.Group();
+    const padMat=new THREE.MeshStandardMaterial({color:0xb4bdb8,roughness:.9});
+    mesh(new THREE.BoxGeometry(7.4,.16,7.5),padMat,g,x,.08,z);
+    mesh(new THREE.BoxGeometry(5.55,3.65,5.05),shopBodies[i],g,x,1.98,z);
+    mesh(new THREE.BoxGeometry(5.85,.22,5.35),shopFrame,g,x,3.88,z);
+    mesh(new THREE.BoxGeometry(5.35,.12,5.0),new THREE.MeshStandardMaterial({color:0x64716c,roughness:.7}),g,x,3.99,z);
+    // Large storefront glazing, door, mullions and sign panel facing the main street.
+    mesh(new THREE.BoxGeometry(4.35,1.55,.075),shopGlass,g,x,1.42,z-2.56);
+    mesh(new THREE.BoxGeometry(1.02,2.18,.10),shopFrame,g,x+1.85,1.18,z-2.60);
+    mesh(new THREE.BoxGeometry(.12,1.5,.10),shopFrame,g,x,1.42,z-2.62);
+    mesh(new THREE.BoxGeometry(4.75,.16,.92),shopSignMats[i],g,x,2.55,z-2.88);
+    mesh(new THREE.BoxGeometry(5.05,.12,1.05),shopFrame,g,x,2.45,z-2.90);
+    // Side windows and a modest upper strip window.
+    for(const side of [-1,1]){
+      mesh(new THREE.BoxGeometry(.08,1.05,1.28),shopGlass,g,x+side*2.81,1.80,z+.30);
+      mesh(new THREE.BoxGeometry(.10,1.12,1.38),shopFrame,g,x+side*2.84,1.80,z+.30);
+    }
+    mesh(new THREE.BoxGeometry(3.2,.48,.08),shopGlass,g,x,3.22,z-2.57);
+    // Short awning gives each shop a distinct colour and readable entrance.
+    mesh(new THREE.BoxGeometry(4.95,.14,.88),shopSignMats[i],g,x,2.32,z-3.03);
+    for(let k=0;k<5;k++){
+      mesh(new THREE.BoxGeometry(.04,.18,.82),shopFrame,g,x-2.0+k*1.0,2.23,z-3.04);
+    }
+    // Rooftop ventilation boxes and exhaust.
+    for(const dx of [-1.55,1.55]){
+      mesh(new THREE.BoxGeometry(.85,.42,.78),shopFrame,g,x+dx,4.24,z+.92);
+      mesh(new THREE.BoxGeometry(.64,.08,.60),new THREE.MeshStandardMaterial({color:0x8d9997,metalness:.52,roughness:.4}),g,x+dx,4.49,z+.92);
+    }
+    addBoxCollider(x,z,5.7,5.2,4.15,'Dãy cửa hàng tiện ích');
+    mapGroup.add(g);
+  });
+
+  // Dedicated parking bays sit off the main road, beside the shops.
+  const parkingMat=new THREE.MeshStandardMaterial({color:0x707e82,roughness:.9});
+  const parkingLine=new THREE.MeshBasicMaterial({color:0xe8e6d9});
+  for(const x of shopXs){
+    mesh(new THREE.BoxGeometry(6.2,.08,4.6),parkingMat,mapGroup,x,.07,3.0);
+    for(const dx of [-2.7,2.7]){
+      mesh(new THREE.BoxGeometry(.08,.025,4.0),parkingLine,mapGroup,x+dx,.13,3.0);
+    }
+  }
+  const parkedCarColors=[0x718d9a,0xa56f5d,0x788d70,0x9b8b72];
+  shopXs.forEach((x,i)=>{
+    const parked=createRealisticRoadCar(parkedCarColors[i]);
+    parked.position.set(x,.035,3.0);
+    parked.rotation.y=Math.PI;
+    mapGroup.add(parked);
+  });
+
+  // A little street activity: bus-stop shelter, benches, bins and bollards.
+  const shelter=new THREE.Group();
+  const shelterMetal=new THREE.MeshStandardMaterial({color:0x52646d,metalness:.72,roughness:.3});
+  const shelterGlass=new THREE.MeshStandardMaterial({color:0x9bc4c7,metalness:.12,roughness:.2,transparent:true,opacity:.48});
+  mesh(new THREE.BoxGeometry(4.8,.12,1.8),shelterMetal,shelter,0,.12,0);
+  for(const x of [-2.1,2.1]){
+    mesh(new THREE.BoxGeometry(.10,2.15,.10),shelterMetal,shelter,x,1.18,-.72);
+    mesh(new THREE.BoxGeometry(.10,2.15,.10),shelterMetal,shelter,x,1.18,.72);
+  }
+  mesh(new THREE.BoxGeometry(4.5,.10,1.75),shelterMetal,shelter,0,2.3,0);
+  mesh(new THREE.BoxGeometry(4.35,1.75,.045),shelterGlass,shelter,0,1.18,.72);
+  mesh(new THREE.BoxGeometry(3.7,.13,.7),shelterMetal,shelter,0,.74,.12);
+  shelter.position.set(0,0,9.5);
+  mapGroup.add(shelter);
+
+  const benchMat=new THREE.MeshStandardMaterial({color:0x8d7659,roughness:.76});
+  const benchLegMat=new THREE.MeshStandardMaterial({color:0x53636a,metalness:.58,roughness:.38});
+  for(const [x,z] of [[-13,5],[13,5],[-13,-3],[13,-3]]){
+    mesh(new THREE.BoxGeometry(1.85,.14,.48),benchMat,mapGroup,x,.62,z);
+    mesh(new THREE.BoxGeometry(1.85,.12,.12),benchMat,mapGroup,x,1.02,z-.18);
+    for(const dx of [-.68,.68]){
+      mesh(new THREE.BoxGeometry(.10,.58,.12),benchLegMat,mapGroup,x+dx,.32,z);
+    }
+    mesh(new THREE.BoxGeometry(.42,.78,.42),new THREE.MeshStandardMaterial({color:0x60756a,roughness:.9}),mapGroup,x+1.45,.39,z);
+    mesh(new THREE.BoxGeometry(.32,.62,.32),new THREE.MeshStandardMaterial({color:0x879a72,roughness:.9}),mapGroup,x+1.45,1.05,z);
+  }
+
+  // Neatly spaced trees and low planting beds frame the district.
+  const ornamentalTrunk=new THREE.MeshStandardMaterial({color:0x76553f,roughness:.95});
+  const ornamentalLeaf=new THREE.MeshStandardMaterial({color:0x4e815d,roughness:.94});
+  const planterBed=new THREE.MeshStandardMaterial({color:0x687b68,roughness:.9});
+  for(const [x,z] of [[-40,13],[-40,-12],[-40,-38],[40,13],[40,-12],[40,-38],[-9,15],[9,15],[-9,-39],[9,-39]]){
+    mesh(new THREE.BoxGeometry(3.0,.28,2.4),planterBed,mapGroup,x,.14,z);
+    mesh(new THREE.CylinderGeometry(.16,.22,1.55,8),ornamentalTrunk,mapGroup,x,.95,z);
+    mesh(new THREE.SphereGeometry(1.05,14,12),ornamentalLeaf,mapGroup,x,2.15,z);
+  }
+  for(const [x,z] of [[-34,4],[-24,4],[24,4],[34,4],[-34,-41],[34,-41]]){
+    mesh(new THREE.BoxGeometry(1.15,.38,.95),planterBed,mapGroup,x,.19,z);
+    mesh(new THREE.SphereGeometry(.48,10,8),ornamentalLeaf,mapGroup,x,.65,z);
+  }
+
+  // Roadside directional boards and low safety bollards at entrances.
+  const signPost=new THREE.MeshStandardMaterial({color:0x677980,metalness:.68,roughness:.32});
+  const signFace=new THREE.MeshStandardMaterial({color:0x275d6b,roughness:.48});
+  for(const [x,z,labelColor] of [[-36,-7,0x3d8790],[36,-7,0x3d8790],[-36,-25,0x8a744e],[36,-25,0x8a744e]]){
+    mesh(new THREE.CylinderGeometry(.06,.08,2.4,8),signPost,mapGroup,x,1.2,z);
+    mesh(new THREE.BoxGeometry(1.45,.72,.12),signFace,mapGroup,x+(x<0?-.74:.74),2.12,z);
+    mesh(new THREE.BoxGeometry(.95,.07,.15),new THREE.MeshBasicMaterial({color:labelColor}),mapGroup,x+(x<0?-.74:.74),2.1,z-.08);
+  }
+  for(const [x,z] of [[-17,-6],[17,-6],[-17,-26],[17,-26]]){
+    mesh(new THREE.CylinderGeometry(.16,.19,.72,10),new THREE.MeshStandardMaterial({color:0xd1a44c,metalness:.3,roughness:.55}),mapGroup,x,.36,z);
+  }
+
   // Street furniture and landscaped edges: sparse and symmetric, not in flight corridors.
   const treeTrunk=new THREE.MeshStandardMaterial({color:0x73533b,roughness:.95});
   const treeLeaf=new THREE.MeshStandardMaterial({color:0x477e5d,roughness:.92});
