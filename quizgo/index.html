@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#111827" />
+  <title>QuizGo — Ôn tập tương tác</title>
+  <!-- Mobile-ready build: native click handling; audio is selected by the learner. -->
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --ink: #162033;
+      --muted: #718096;
+      --line: #e5eaf2;
+      --primary: #5b5cf0;
+      --primary-dark: #4647d9;
+      --green: #18a86b;
+      --green-bg: #e8f8f0;
+      --red: #e34c5b;
+      --red-bg: #fff0f1;
+      --card: #ffffff;
+      --shadow: 0 18px 55px rgba(29, 41, 68, .09);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 8% 4%, rgba(91,92,240,.11), transparent 25rem),
+        radial-gradient(circle at 94% 85%, rgba(39,190,143,.10), transparent 24rem),
+        var(--bg);
+    }
+    button, input { font: inherit; }
+    button { touch-action: manipulation; }
+    button { cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; pointer-events: auto; }
+    input { touch-action: manipulation; }
+    /* Keep taps reliable on iOS Safari and Android browsers. */
+    .primary-btn, .secondary-btn, .quiet-btn, .join-btn, .answer-option, .retry-choice, .music-toggle, .music-choose {
+      -webkit-appearance: none; appearance: none; user-select: none; -webkit-user-select: none;
+    }
+    .app-shell { min-height: 100vh; display: flex; flex-direction: column; }
+    .topbar {
+      width: min(1120px, calc(100% - 40px)); margin: 0 auto; height: 82px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; font-weight: 850; letter-spacing: -.5px; font-size: 21px; }
+    .brand-mark {
+      width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;
+      color: #fff; background: linear-gradient(145deg, #7778ff, #4a4be0); box-shadow: 0 8px 18px rgba(91,92,240,.25);
+    }
+    .brand-mark svg { width: 22px; height: 22px; }
+    .top-note { color: var(--muted); font-size: 13px; font-weight: 600; }
+    .header-right { display: flex; align-items: center; gap: 13px; }
+    .music-player { display: flex; align-items: center; gap: 9px; min-height: 38px; padding: 5px 7px 5px 11px; border: 1px solid #dfe3f2; border-radius: 999px; background: rgba(255,255,255,.94); box-shadow: 0 5px 16px rgba(29,41,68,.06); }
+    .music-bars { height: 15px; display: inline-flex; align-items: center; gap: 2px; }
+    .music-bars i { display: block; width: 3px; height: 6px; border-radius: 3px; background: #6869ed; animation: music-wave .72s ease-in-out infinite alternate; }
+    .music-bars i:nth-child(2) { height: 12px; animation-delay: .16s; }
+    .music-bars i:nth-child(3) { height: 8px; animation-delay: .3s; }
+    .music-bars i:nth-child(4) { height: 10px; animation-delay: .1s; }
+    .music-bars.paused i { animation-play-state: paused; opacity: .48; }
+    @keyframes music-wave { from { transform: scaleY(.45); } to { transform: scaleY(1.2); } }
+    .music-track-label { max-width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #4e5870; font-size: 11px; font-weight: 800; }
+    .music-toggle { border: 0; border-radius: 999px; padding: 7px 10px; background: #eef0ff; color: #4e50d8; font-size: 10px; font-weight: 850; }
+    .music-toggle:hover { background: #e2e4ff; }
+    .music-choose { border: 0; border-radius: 999px; padding: 7px 10px; background: #f1f5f9; color: #475569; font-size: 10px; font-weight: 850; }
+    .music-choose:hover { background: #e7edf5; }
+    main { width: min(1120px, calc(100% - 40px)); margin: 0 auto; flex: 1; display: grid; place-items: center; padding: 20px 0 58px; }
+    .screen { width: 100%; animation: rise .35s ease both; }
+    @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .welcome-wrap { max-width: 520px; margin: 0 auto; }
+    .hero-kicker { color: var(--primary); font-size: 12px; font-weight: 850; letter-spacing: 1.6px; text-transform: uppercase; text-align: center; margin-bottom: 13px; }
+    h1 { font-size: clamp(34px, 5vw, 50px); letter-spacing: -2px; line-height: 1.07; margin: 0; text-align: center; }
+    .subtitle { color: var(--muted); line-height: 1.7; text-align: center; margin: 15px auto 28px; max-width: 420px; font-size: 15px; }
+    .panel { background: rgba(255,255,255,.92); border: 1px solid rgba(229,234,242,.9); border-radius: 25px; box-shadow: var(--shadow); }
+    .name-panel { padding: 28px; }
+    .field-label { display: block; font-size: 13px; font-weight: 750; margin-bottom: 9px; }
+    .name-input { width: 100%; height: 55px; border: 1.5px solid var(--line); border-radius: 14px; padding: 0 16px; outline: none; color: var(--ink); background: #fbfcff; transition: .2s; }
+    .name-input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(91,92,240,.10); background: #fff; }
+    .primary-btn, .secondary-btn, .quiet-btn {
+      border: 0; border-radius: 14px; min-height: 51px; padding: 0 20px; font-weight: 800; transition: transform .16s, box-shadow .16s, background .16s;
+    }
+    .primary-btn { color: #fff; background: linear-gradient(135deg, #696aff, #5051e5); box-shadow: 0 10px 22px rgba(91,92,240,.23); }
+    .primary-btn:hover { transform: translateY(-2px); box-shadow: 0 14px 25px rgba(91,92,240,.30); }
+    .primary-btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+    .full { width: 100%; margin-top: 15px; }
+    .secondary-btn { color: var(--primary); background: #f0f0ff; }
+    .secondary-btn:hover { background: #e6e6ff; }
+    .quiet-btn { color: #667085; background: #f3f5f9; }
+    .quiet-btn:hover { background: #e9edf5; }
+    .tiny-note { font-size: 12px; color: #8a94a6; text-align: center; margin-top: 15px; }
+    .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin: 5px 0 25px; }
+    .eyebrow { color: var(--primary); font-size: 11px; font-weight: 850; letter-spacing: 1.4px; text-transform: uppercase; margin-bottom: 8px; }
+    .page-heading h2 { margin: 0; font-size: clamp(28px, 4vw, 38px); letter-spacing: -1.2px; }
+    .page-heading p { color: var(--muted); margin: 8px 0 0; font-size: 14px; }
+    .user-chip { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 10px 15px; color: #596579; font-size: 13px; font-weight: 750; white-space: nowrap; }
+    .quiz-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .quiz-card { min-height: 285px; position: relative; overflow: hidden; padding: 22px; display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 10px 30px rgba(29,41,68,.045); transition: transform .2s, box-shadow .2s, border-color .2s; }
+    .quiz-card:hover { transform: translateY(-5px); box-shadow: var(--shadow); border-color: #c9cafb; }
+    .card-icon { width: 53px; height: 53px; border-radius: 17px; display: grid; place-items: center; font-size: 25px; margin-bottom: 19px; }
+    .tone-purple .card-icon { background: #efefff; } .tone-blue .card-icon { background: #e9f5ff; } .tone-orange .card-icon { background: #fff2e6; }
+    .file-tag { color: #8b93a3; font-size: 10px; font-weight: 850; letter-spacing: 1px; text-transform: uppercase; }
+    .quiz-card h3 { font-size: 20px; margin: 7px 0 8px; letter-spacing: -.4px; }
+    .quiz-card p { color: var(--muted); font-size: 13px; line-height: 1.55; margin: 0 0 17px; }
+    .card-meta { display: flex; align-items: center; gap: 13px; color: #7a8495; font-size: 11px; font-weight: 700; margin-top: auto; padding-bottom: 15px; }
+    .card-meta span { display: flex; gap: 5px; align-items: center; }
+    .join-btn { width: 100%; min-height: 45px; border: 0; border-radius: 12px; color: #fff; background: #202a40; font-size: 13px; font-weight: 800; transition: .18s; }
+    .join-btn:hover { background: var(--primary); }
+    .quiz-layout { max-width: 850px; margin: 0 auto; }
+    .quiz-topline { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 17px; }
+    .quiz-set-name { color: #697589; font-size: 13px; font-weight: 750; }
+    .stats { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .stat-pill { padding: 8px 11px; border-radius: 99px; background: #fff; border: 1px solid var(--line); color: #657084; font-size: 11px; font-weight: 800; }
+    .stat-pill b { color: var(--ink); }
+    .progress-wrap { height: 8px; background: #e7eaf2; border-radius: 50px; overflow: hidden; margin-bottom: 23px; }
+    .progress-bar { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #696aff, #8d78f8); transition: width .35s ease; }
+    .question-panel { padding: clamp(22px, 4vw, 35px); }
+    .question-meta { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .question-number { color: var(--primary); background: #f0f0ff; border-radius: 8px; padding: 7px 10px; font-size: 11px; font-weight: 850; }
+    .question-type { color: #99a1b0; font-size: 11px; font-weight: 700; }
+    .question-title { font-size: clamp(21px, 3vw, 27px); line-height: 1.38; letter-spacing: -.65px; margin: 0 0 24px; }
+    .answers-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .answer-option { text-align: left; min-height: 68px; border: 1.5px solid var(--line); border-radius: 14px; background: #fff; color: #29344a; padding: 12px 15px; display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 700; transition: .16s; }
+    .answer-option:hover:not(:disabled) { border-color: #aaaafa; background: #fafaff; transform: translateY(-1px); }
+    .answer-letter { width: 30px; height: 30px; flex: 0 0 30px; border-radius: 9px; display: grid; place-items: center; color: #768198; background: #f1f3f8; font-size: 11px; font-weight: 900; }
+    .answer-option.correct { border-color: #31bd82; background: var(--green-bg); color: #08764b; }
+    .answer-option.correct .answer-letter { color: #fff; background: var(--green); }
+    .answer-option.wrong { border-color: #ef7781; background: var(--red-bg); color: #b72d3a; }
+    .answer-option.wrong .answer-letter { color: #fff; background: var(--red); }
+    .answer-option:disabled { cursor: default; }
+    .feedback { display: none; padding: 13px 15px; border-radius: 13px; margin-top: 17px; font-size: 13px; line-height: 1.5; font-weight: 700; }
+    .feedback.show { display: flex; align-items: flex-start; gap: 9px; }
+    .feedback.good { color: #08764b; background: var(--green-bg); }
+    .feedback.bad { color: #b72d3a; background: var(--red-bg); }
+    .question-footer { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin-top: 22px; }
+    .footer-hint { color: #929aaa; font-size: 11px; }
+    .next-btn { min-width: 160px; }
+    .checkpoint, .result-wrap { max-width: 650px; margin: 0 auto; text-align: center; padding: 36px; }
+    .checkpoint-icon, .result-icon { width: 76px; height: 76px; border-radius: 24px; display: grid; place-items: center; margin: 0 auto 18px; background: #f0f0ff; font-size: 35px; }
+    .checkpoint h2, .result-wrap h2 { font-size: 32px; letter-spacing: -1px; margin: 0 0 10px; }
+    .checkpoint > p, .result-wrap > p { color: var(--muted); line-height: 1.65; font-size: 14px; margin: 0 auto 22px; max-width: 480px; }
+    .token-card { background: #f5f5ff; border: 1px solid #e4e4ff; border-radius: 15px; padding: 14px; margin: 0 auto 20px; max-width: 330px; color: #5354dc; font-size: 13px; font-weight: 800; }
+    .retry-list { text-align: left; margin: 18px 0; display: grid; gap: 8px; }
+    .retry-choice { border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 12px 14px; color: #344054; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; font-size: 13px; font-weight: 750; }
+    .retry-choice:hover { border-color: #aaaaFA; background: #fafaff; }
+    .retry-choice small { color: var(--primary); white-space: nowrap; font-weight: 850; }
+    .checkpoint-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+    .result-score { font-size: 58px; line-height: 1; letter-spacing: -2px; font-weight: 900; margin: 18px 0 6px; }
+    .result-label { color: var(--muted); font-size: 12px; font-weight: 750; }
+    .result-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin: 25px 0; }
+    .result-stat { background: #f7f8fc; border: 1px solid var(--line); border-radius: 14px; padding: 14px 8px; }
+    .result-stat strong { display: block; font-size: 21px; margin-bottom: 4px; }
+    .result-stat span { color: var(--muted); font-size: 10px; font-weight: 750; }
+    .result-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+    .hidden { display: none !important; }
+    .toast { min-height: 18px; color: var(--red); font-size: 12px; margin-top: 8px; }
+    footer { text-align: center; padding: 0 20px 24px; color: #a0a8b6; font-size: 11px; }
+    @media (max-width: 760px) {
+      .quiz-grid { grid-template-columns: 1fr; }
+      .quiz-card { min-height: 0; }
+      .page-heading { align-items: flex-start; flex-direction: column; }
+      .answers-grid { grid-template-columns: 1fr; }
+      .topbar { height: 70px; }
+      .top-note { display: none; }
+      .header-right { gap: 0; }
+      .music-player { min-height: 34px; gap: 7px; padding: 4px 6px 4px 9px; }
+      .music-track-label { max-width: 78px; font-size: 10px; }
+      .music-toggle, .music-choose { padding: 6px 8px; }
+      main { width: min(100% - 28px, 560px); padding-top: 20px; }
+      .question-footer { align-items: stretch; flex-direction: column; }
+      .next-btn { width: 100%; }
+      .checkpoint, .result-wrap { padding: 25px 18px; }
+      .quiz-topline { align-items: flex-start; flex-direction: column; }
+      .stats { justify-content: flex-start; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M5 5.5h5.2L19 14.3v4.2h-5.2L5 9.7V5.5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M5 14.3 9.2 10M14.8 14 19 9.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </div>
+        <span>QuizGo</span>
+      </div>
+      <div class="header-right">
+        <div class="top-note">Lịch sử · Địa lí · Tin học</div>
+        <div id="musicControl" class="music-player hidden" aria-label="Nhạc nền ôn tập">
+          <span class="music-bars" id="musicBars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span id="musicTrackLabel" class="music-track-label">Nhạc ôn tập</span>
+          <button id="musicChooseBtn" class="music-choose" type="button">Chọn nhạc</button>
+          <button id="musicToggleBtn" class="music-toggle" type="button" aria-pressed="true">Tắt nhạc</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section id="welcomeScreen" class="screen welcome-wrap">
+        <div class="hero-kicker">Ready · Set · Learn</div>
+        <h1>Bắt đầu ôn tập<br>theo cách của bạn.</h1>
+        <p class="subtitle">Nhập tên để tham gia. Chọn bộ câu hỏi, thử sức và theo dõi kết quả của mình nhé!</p>
+        <div class="panel name-panel">
+          <label class="field-label" for="nameInput">Tên người dùng</label>
+          <input id="nameInput" class="name-input" type="text" maxlength="30" autocomplete="name" placeholder="Ví dụ: Minh Đức" />
+          <div id="nameError" class="toast" aria-live="polite"></div>
+          <button type="button" id="startBtn" class="primary-btn full">Bắt đầu <span aria-hidden="true">→</span></button>
+          <div class="tiny-note">Nội dung gồm câu hỏi trắc nghiệm 4 lựa chọn từ 3 đề cương ôn tập đã tải lên.</div>
+        </div>
+      </section>
+
+      <section id="libraryScreen" class="screen hidden">
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">Thư viện ôn tập</div>
+            <h2>Chọn một bộ câu hỏi</h2>
+            <p>Chào <strong id="welcomeName"></strong>! Chọn bộ bạn muốn tham gia.</p>
+          </div>
+          <div class="user-chip">✦ Người chơi: <span id="userChipName"></span></div>
+        </div>
+        <div id="quizGrid" class="quiz-grid"></div>
+      </section>
+
+      <section id="quizScreen" class="screen quiz-layout hidden">
+        <div class="quiz-topline">
+          <div id="quizSetName" class="quiz-set-name"></div>
+          <div class="stats">
+            <div class="stat-pill">Câu <b id="questionCount">1/10</b></div>
+            <div class="stat-pill">Điểm <b id="scoreCount">0</b></div>
+            <div class="stat-pill">Lượt làm lại <b id="retryCount">0</b></div>
+          </div>
+        </div>
+        <div class="progress-wrap"><div id="progressBar" class="progress-bar"></div></div>
+        <div class="panel question-panel">
+          <div class="question-meta">
+            <span id="questionNumber" class="question-number">CÂU 01</span>
+            <span id="questionType" class="question-type">TRẮC NGHIỆM · CHỌN 1 ĐÁP ÁN</span>
+          </div>
+          <h2 id="questionTitle" class="question-title"></h2>
+          <div id="answerGrid" class="answers-grid"></div>
+          <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
+          <div class="question-footer">
+            <span id="questionHint" class="footer-hint">Chọn đáp án mà bạn cho là chính xác.</span>
+            <button type="button" id="nextBtn" class="primary-btn next-btn" disabled>Chọn đáp án</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="checkpointScreen" class="screen hidden">
+        <div class="panel checkpoint">
+          <div class="checkpoint-icon">🎯</div>
+          <div class="eyebrow">Mốc ôn tập hoàn thành</div>
+          <h2 id="checkpointTitle">Bạn đã hoàn thành 5 câu!</h2>
+          <p>Cứ mỗi 5 câu đã trả lời, bạn nhận được 1 lượt làm lại. Dùng lượt này để thử lại một câu bạn đã trả lời sai.</p>
+          <div id="tokenCard" class="token-card">✦ Bạn đang có 1 lượt làm lại</div>
+          <div id="retryArea"></div>
+          <div class="checkpoint-actions">
+            <button type="button" id="continueBtn" class="primary-btn">Tiếp tục →</button>
+            <button type="button" id="backLibraryBtn" class="quiet-btn">Về thư viện</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="resultScreen" class="screen hidden">
+        <div class="panel result-wrap">
+          <div class="result-icon">🏁</div>
+          <div class="eyebrow">Hoàn thành bộ ôn tập</div>
+          <h2 id="resultTitle">Làm tốt lắm!</h2>
+          <div id="resultScore" class="result-score">8/10</div>
+          <div class="result-label">SỐ CÂU ĐÚNG SAU KHI LÀM LẠI</div>
+          <div class="result-stats">
+            <div class="result-stat"><strong id="resultCorrect">8</strong><span>CÂU ĐÚNG</span></div>
+            <div class="result-stat"><strong id="resultWrong">2</strong><span>CÂU CHƯA ĐÚNG</span></div>
+            <div class="result-stat"><strong id="resultRetries">1</strong><span>LƯỢT ĐÃ DÙNG</span></div>
+          </div>
+          <div class="result-actions">
+            <button type="button" id="againBtn" class="primary-btn">Làm lại bộ này</button>
+            <button type="button" id="libraryBtn" class="secondary-btn">Chọn bộ khác</button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>QuizGo · Ôn tập Lịch sử, Địa lí và Tin học 10 · Mở bằng Safari/Chrome từ đường dẫn HTTPS để thao tác đầy đủ</footer>
+  </div>
+  <input id="musicFileInput" type="file" accept="audio/*,.m4a,.mp3,.aac" hidden>
+  <audio id="studyMusic" preload="metadata"></audio>
+
+  <script>
+    // Ngân hàng trắc nghiệm trích từ 3 đề cương ôn tập người dùng cung cấp.
+    const quizSets = [
+  {
+    "id": "history",
+    "title": "Lịch sử 10",
+    "description": "42 câu trắc nghiệm từ đề cương ôn tập Lịch sử 10 IGC.",
+    "icon": "🏛️",
+    "tone": "purple",
+    "questions": [
+      {
+        "q": "Hệ chữ cái A, B, C và hệ chữ số La Mã (I, II, III,…) là thành tựu của cư dân cổ",
+        "options": [
+          "Ấn Độ.",
+          "Lưỡng Hà.",
+          "Trung Quốc.",
+          "Hy Lạp – La Mã."
+        ],
+        "answer": 3,
+        "explain": "Đáp án đúng: Hy Lạp – La Mã."
+      },
+      {
+        "q": "Văn học phương Tây hình thành trên cơ sở nền văn học cổ đại đồ sộ của",
+        "options": [
+          "Đức.",
+          "Anh.",
+          "Hy Lạp – La Mã.",
+          "Pháp."
+        ],
+        "answer": 2,
+        "explain": "Đáp án đúng: Hy Lạp – La Mã."
+      },
+      {
+        "q": "Giai cấp tư sản khởi xướng phong trào Văn hóa Phục hưng nhằm mục đích nào sau đây?",
+        "options": [
+          "Khôi phục tinh hoa văn hóa của phương Đông thời cổ đại.",
+          "Làm vũ khí đấu tranh chống lại giai cấp vô sản đang lên.",
+          "Bảo vệ cho sự thống trị bền vững của giai cấp quý tộc phong kiến.",
+          "Xây dựng nền văn hóa mới, phù hợp của giai cấp tư sản."
+        ],
+        "answer": 3,
+        "explain": "Đáp án đúng: Xây dựng nền văn hóa mới, phù hợp của giai cấp tư sản."
+      },
+      {
+        "q": "Nói đến nền văn minh cổ đại phương Tây là nói đến nền văn minh của",
+        "options": [
+          "Trung Quốc.",
+          "Hy Lạp – La Mã.",
+          "Ấn Độ.",
+          "Ai Cập."
+        ],
+        "answer": 1,
+        "explain": "Đáp án đúng: Hy Lạp – La Mã."
+      },
+      {
+        "q": "Đền Pác-tê-nông, đền thờ thần Dớt, đấu trường Cô-li-dê… là những thành tựu của người Hy Lạp – La Mã cổ đại trên lĩnh vực",
+        "options": [
+          "kiến trúc.",
+          "điêu khắc.",
+          "hội họa.",
+          "xây dựng."
+        ],
+        "answer": 0,
+        "explain": "Đáp án đúng: kiến trúc."
+      },
+      {
+        "q": "Thành tựu tính lịch 1 năm có 365 ngày và 1/4 ngày là thành quả sáng tạo rất lớn của cư dân cổ",
+        "options": [
+          "Hy Lạp.",
+          "La Mã.",
+          "Ai Cập.",
+          "Lưỡng Hà."
+        ],
+        "answer": 2,
+        "explain": "Đáp án đúng: Ai Cập."
+      },
+      {
+        "q": "Cư dân Hy Lạp và La Mã cổ đại có điểm chung nổi bật nào sau đây về mặt chữ viết?",
+        "options": [
+          "Sáng tạo ra hệ thống chữ cái La-tinh (hệ chữ cái A, B, C) đơn giản, tiện dụng.",
+          "Tiếp thu trọn vẹn và sử dụng hệ thống chữ tượng hình của Ai Cập.",
+          "Sáng tạo ra hệ chữ viết hình góc trên đất sét nung.",
+          "Hoàn toàn không có chữ viết riêng mà mượn chữ Phạn của Ấn Độ."
+        ],
+        "answer": 0,
+        "explain": "Đáp án đúng: Sáng tạo ra hệ thống chữ cái La-tinh (hệ chữ cái A, B, C) đơn giản, tiện dụng."
+      },
+      {
+        "q": "Các vở kịch nổi tiếng như 'Rô-mê-ô và Giu-li-ét', 'Hăm-lét', 'Ô-ten-lô' là kiệt tác của danh nhân văn hóa nào thời kì Phục hưng?",
+        "options": [
+          "Đan-tê.",
+          "G. Bô-ca-xi-ô.",
+          "W. Sếch-xpia.",
+          "M. Xét-van-tét."
+        ],
+        "answer": 2,
+        "explain": "Đáp án đúng: W. Sếch-xpia."
+      },
+      {
+        "q": "Phong trào Văn hóa Phục hưng bùng phát đầu tiên ở quốc gia nào sau đây thuộc Tây Âu?",
+        "options": [
+          "I-ta-li-a (Ý).",
+          "Anh.",
+          "Pháp.",
+          "Đức."
+        ],
+        "answer": 0,
+        "explain": "Đáp án đúng: I-ta-li-a (Ý)."
+      },
+      {
+        "q": "Tuyệt tác hội họa 'La Giô-công-đơ' (Mô-na Li-sa) và 'Bữa ăn tối cuối cùng' là kiệt tác của danh họa nào thời Phục hưng?",
+        "options": [
+          "Ra-pha-en.",
+          "Lê-ô-na đơ Vanh-xi.",
+          "Mi-ken-lăng-giơ.",
+          "Rốc-xơ-lin."
+        ],
+        "answer": 1,
+        "explain": "Đáp án đúng: Lê-ô-na đơ Vanh-xi."
+      },
+      {
+        "q": "Nội dung cốt lõi và tiến bộ nhất của phong trào Văn hóa Phục hưng là",
+        "options": [
+          "đề cao Thần học và củng cố quyền uy tuyệt đối của Giáo hội Công giáo.",
+          "đề cao chủ nghĩa nhân văn, giải phóng cá tính con người và coi trọng khoa học.",
+          "phục hồi nguyên vẹn trật tự xã hội đẳng cấp chuyên chế thời cổ đại.",
+          "phủ nhận mọi giá trị tư tưởng và thành tựu của văn minh Hy Lạp – La Mã cổ đại."
+        ],
+        "answer": 1,
+        "explain": "Đáp án đúng: đề cao chủ nghĩa nhân văn, giải phóng cá tính con người và coi trọng khoa học."
+      },
+      {
+        "q": "Cuộc cách mạng công nghiệp lần thứ nhất diễn ra vào giữa thế kỉ XVIII, khởi đầu ở quốc gia nào?",
+        "options": [
+          "Anh.",
+          "Mĩ.",
+          "Đức.",
+          "Pháp."
+        ],
+        "answer": 0,
+        "explain": "Đáp án đúng: Anh."
+      },
+      {
+        "q": "Năm 1784, Giêm Oát (người Anh) đã",
+        "options": [
+          "sáng chế ra máy kéo sợi Gien-ni.",
+          "phát minh ra máy hơi nước.",
+          "phát minh ra máy dệt chạy bằng sức nước.",
+          "chế tạo thành công đầu máy xe lửa."
+        ],
+        "answer": 1,
+        "explain": "Đáp án đúng: phát minh ra máy hơi nước."
+      },
+      {
+        "q": "Phát minh nào sau đây của cuộc cách mạng công nghiệp lần thứ hai đã tạo tiền đề quan trọng cho sự phát triển của ngành công nghiệp chế tạo cơ khí và xây dựng?",
+        "options": [
+          "Động cơ hơi nước.",
+          "Phương pháp luyện thép.",
+          "Máy kéo sợi Gien-ni.",
+          "Máy dệt chạy bằng sức nước."
+        ],
+        "answer": 1,
+        "explain": "Đáp án đúng: Phương pháp luyện thép."
+      },
+      {
+        "q": "Năm 1764, Giêm Ha-gri-vơ đã sáng chế ra",
+        "options": [
+          "máy kéo sợi Gien-ni.",
+          "máy dệt chạy bằng sức nước.",
+          "máy hơi nước.",
+          "đầu máy xe lửa."
+        ],
+        "answer": 0,
+        "explain": "Đáp án đúng: máy kéo sợi Gien-ni."
+      },
+      {
+        "q": "Nguồn năng lượng chủ yếu gắn liền với cuộc cách mạng công nghiệp lần thứ hai là",
+        "options": [
+          "than đá.",
+          "sức gió.",
+          "điện năng và dầu mỏ.",
+          "gỗ củi."
+        ],
+        "answer": 2,
+        "explain": "Đáp án đúng: điện năng và dầu mỏ."
+      },
+      {
+        "q": "Quá trình công nghiệp hóa thời cận đại đã làm xuất hiện hai giai cấp cơ bản đối lập nhau trong xã hội tư bản là",
+        "options": [
+          "quý tộc và nông dân.",
+          "tư sản và vô sản.",
+          "chủ nô và nô lệ.",
+          "địa chủ và thợ thủ công."
+        ],
+        "answer": 1,
+        "explain": "Đáp án đúng: tư sản và vô sản."
+      },
+      {
+        "q": "Cuộc cách mạng công nghiệp lần thứ nhất ở nước Anh bắt đầu khởi sắc trước tiên trong ngành công nghiệp nào?",
+        "options": [
+          "Luyện kim và đúc súng.",
+          "Công nghiệp dệt (công nghiệp nhẹ).",
+          "Đóng tàu và hàng hải.",
+          "Giao thông vận tải đường sắt."
+        ],
+        "answer": 1,
+        "explain": "Đáp án đúng: Công nghiệp dệt (công nghiệp nhẹ)."
+      },
+      {
+        "q": "Chiếc đầu máy xe lửa chạy bằng hơi nước đầu tiên trên thế giới (năm 1814) được chế tạo thành công bởi ai?",
+        "options": [
+          "Xti-phen-xơn.",
+          "Ét-mơn Các-rai.",
+          "Hen-ri Bét-xơ-me.",
+          "Giêm Oát."
+        ],
+        "answer": 0,
+        "explain": "Đáp án đúng: Xti-phen-xơn."
+      },
+      {
+        "q": "Phát minh kĩ thuật nào sau đây là thành tựu tiêu biểu gắn liền với cuộc cách mạng công nghiệp lần thứ hai?",
+        "options": [
+          "Máy kéo sợi Gien-ni.",
+          "Máy hơi nước.",
+          "Động cơ đốt trong.",
+          "Thoi bay của Giôn Cay."
+        ],
+        "answer": 2,
+        "explain": "Đáp án đúng: Động cơ đốt trong."
+      },
+      {
+        "q": "Tác động kinh tế quan trọng và trực tiếp nhất của các cuộc cách mạng công nghiệp thời kì cận đại là",
+        "options": [
+          "đưa nền sản xuất chuyển từ thủ công sang cơ khí hóa, tăng vọt năng suất lao động.",
+          "làm suy sụp hoàn toàn nền kinh tế của các quốc gia tư bản chủ nghĩa.",
+          "biến nông nghiệp trở thành ngành kinh tế giữ vai trò độc tôn tuyệt đối.",
+          "xóa bỏ hoàn toàn quá trình giao thương và mậu dịch thương mại quốc tế."
+        ],
+        "answer": 0,
+        "explain": "Đáp án đúng: đưa nền sản xuất chuyển từ thủ công sang cơ khí hóa, tăng vọt năng suất lao động."
+      },
+      {
+        "q": "Cuộc cách mạng công nghiệp lần thứ ba được khởi đầu tại quốc gia nào sau đây?",
+        "options": [
+          "Anh.",
+          "Đức.",
+          "Mĩ.",
+          "Nhật Bản."
+        ],
+        "answer": 2,
+        "explain": "Đáp án đúng: Mĩ."
+      },
+      {
+        "q": "Thành tựu quan trọng đầu tiên của cuộc cách mạng công nghiệp lần thứ ba là",
+        "options": [
+          "máy hơi nước.",
+          "động cơ điện.",
+          "trí tuệ nhân tạo.",
+          "máy tính điện tử."
+        ],
+        "answer": 3,
+        "explain": "Đáp án đúng: máy tính điện tử."
+      },
+      {
+        "q": "Năm 1946, sự ra đời của máy tính điện tử ENIAC đã góp phần quan trọng trong việc đặt nền móng cho ngành nào sau đây?",
+        "options": [
+          "Mạng internet.",
+          "Tin học và máy tính điện tử.",
+          "Công nghệ in 3D.",
+          "Công nghệ na-nô."
+        ],
+        "answer": 1,
+        "explain": "Đáp án đúng: Tin học và máy tính điện tử."
+      },
+      {
+        "q": "Cuộc cách mạng công nghiệp lần thứ tư (Cách mạng 4.0) bắt đầu diễn ra từ",
+        "options": [
+          "đầu thế kỉ XX.",
+          "giữa thế kỉ XX.",
+          "những năm đầu thế kỉ XXI.",
+          "cuối thế kỉ XIX."
+        ],
+        "answer": 2,
+        "explain": "Đáp án đúng: những năm đầu thế kỉ XXI."
+      },
+      {
+        "q": "Yếu tố nào sau đây là cốt lõi của cuộc cách mạng công nghiệp lần thứ tư?",
+        "options": [
+          "Động cơ hơi nước.",
+          "Năng lượng nguyên tử.",
+          "Trí tuệ nhân tạo (AI), Internet vạn vật (IoT) và Dữ liệu lớn (Big Data).",
+          "Động cơ đốt trong."
+        ],
+        "answer": 2,
+        "explain": "Đáp án đúng: Trí tuệ nhân tạo (AI), Internet vạn vật (IoT) và Dữ liệu lớn (Big Data)."
+      },
+      {
+        "q": "Nhận định nào sau đây đúng nhất về sản phẩm cừu 'Đô-li' trong cuộc cách mạng công nghiệp hiện đại?",
+        "options": [
+          "Là thành tựu nổi bật của công nghệ sinh học và kĩ thuật nhân bản vô tính.",
+          "Là thành tựu của ngành công nghệ thông tin.",
+          "Được sinh ra nhờ kĩ thuật thụ tinh nhân tạo thông thường.",
+          "Là sinh vật biến đổi gen đầu tiên trong nông nghiệp."
+        ],
+        "answer": 0,
+        "explain": "Đáp án đúng: Là thành tựu nổi bật của công nghệ sinh học và kĩ thuật nhân bản vô tính."
+      },
+      {
+        "q": "Mạng thông tin toàn cầu (Internet) chính thức ra đời và đưa vào phục vụ rộng rãi trong đời sống xã hội từ",
+        "options": [
+          "những năm 90 của thế kỉ XX.",
+          "những năm 50 của thế kỉ XX.",
+          "cuối thế kỉ XIX.",
+          "thập niên 20 của thế kỉ XXI."
+        ],
+        "answer": 0,
+        "explain": "Đáp án đúng: những năm 90 của thế kỉ XX."
+      },
+      {
+        "q": "Cuộc cách mạng công nghiệp lần thứ ba còn được gọi bằng tên gọi nào sau đây?",
+        "options": [
+          "Cách mạng cơ khí hóa.",
+          "Cách mạng kĩ thuật số (cách mạng điện tử).",
+          "Cách mạng năng lượng hơi nước.",
+          "Cách mạng trí tuệ nhân tạo."
+        ],
+        "answer": 1,
+        "explain": "Đáp án đúng: Cách mạng kĩ thuật số (cách mạng điện tử)."
+      },
+      {
+        "q": "Một trong những hệ quả tiêu cực của cuộc cách mạng công nghiệp thời kì hiện đại đối với môi trường sống là",
+        "options": [
+          "gia tăng lượng rác thải điện tử và nguy cơ ô nhiễm môi trường.",
+          "xóa bỏ hoàn toàn hiện tượng biến đổi khí hậu toàn cầu.",
+          "làm sạch hoàn toàn nguồn nước và không khí ở các đô thị lớn.",
+          "phục hồi trọn vẹn diện tích rừng nguyên sinh trên thế giới."
+        ],
+        "answer": 0,
+        "explain": "Đáp án đúng: gia tăng lượng rác thải điện tử và nguy cơ ô nhiễm môi trường."
+      },
+      {
+        "q": "Công nghệ in 3D, điện toán đám mây và phương tiện tự hành là những thành tựu tiêu biểu của cuộc cách mạng nào?",
+        "options": [
+          "Cách mạng công nghiệp lần thứ tư.",
+          "Cách mạng công nghiệp lần thứ nhất.",
+          "Cách mạng công nghiệp lần thứ hai.",
+          "Cách mạng nông nghiệp thời cổ đại."
+        ],
+        "answer": 0,
+        "explain": "Đáp án đúng: Cách mạng công nghiệp lần thứ tư."
+      },
+      {
+        "q": "Thời cổ – trung đại, Hin-đu giáo du nhập vào Đông Nam Á là tôn giáo có nguồn gốc từ",
+        "options": [
+          "Trung Quốc.",
+          "phương Tây.",
+          "Ấn Độ.",
+          "Ả Rập."
+        ],
+        "answer": 2,
+        "explain": "Đáp án đúng: Ấn Độ."
+      },
+      {
+        "q": "Từ thế kỉ VII đến cuối thế kỉ XV là giai đoạn văn minh Đông Nam Á",
+        "options": [
+          "bước đầu hình thành.",
+          "bước đầu phát triển.",
+          "phát triển rực rỡ.",
+          "suy thoái và khủng hoảng."
+        ],
+        "answer": 2,
+        "explain": "Đáp án đúng: phát triển rực rỡ."
+      },
+      {
+        "q": "Sau khi chữ viết ra đời, cư dân Đông Nam Á thời kì cổ – trung đại đã tạo dựng nền văn học",
+        "options": [
+          "dân gian.",
+          "viết.",
+          "chữ Hán.",
+          "chữ Phạn."
+        ],
+        "answer": 1,
+        "explain": "Đáp án đúng: viết."
+      },
+      {
+        "q": "Quần thể chùa tháp Pa-gan là trung tâm kiến trúc Phật giáo kì vĩ nằm ở quốc gia Đông Nam Á nào hiện nay?",
+        "options": [
+          "Cam-pu-chia.",
+          "In-đô-nê-xi-a.",
+          "Mi-an-ma.",
+          "Thái Lan."
+        ],
+        "answer": 2,
+        "explain": "Đáp án đúng: Mi-an-ma."
+      },
+      {
+        "q": "Thế kỉ XVI, tôn giáo mới nào sau đây đã bắt đầu du nhập từ phương Tây vào khu vực Đông Nam Á?",
+        "options": [
+          "Hồi giáo.",
+          "Phật giáo.",
+          "Thiên Chúa giáo (Công giáo).",
+          "Hin-đu giáo."
+        ],
+        "answer": 2,
+        "explain": "Đáp án đúng: Thiên Chúa giáo (Công giáo)."
+      },
+      {
+        "q": "Nội dung nào sau đây phản ánh đúng đặc điểm về tôn giáo ở Đông Nam Á thời kì cổ – trung đại?",
+        "options": [
+          "Là khu vực đa tôn giáo, có sự dung hợp sâu sắc giữa tôn giáo du nhập và tín ngưỡng bản địa.",
+          "Duy nhất chỉ có Phật giáo tồn tại và phát triển độc tôn.",
+          "Các tôn giáo du nhập đã hoàn toàn xóa bỏ các tín ngưỡng bản địa sơ khai.",
+          "Giữa các tôn giáo luôn xảy ra xung đột, chiến tranh tôn giáo khốc liệt."
+        ],
+        "answer": 0,
+        "explain": "Đáp án đúng: Là khu vực đa tôn giáo, có sự dung hợp sâu sắc giữa tôn giáo du nhập và tín ngưỡng bản địa."
+      },
+      {
+        "q": "Đền Bô-rô-bu-đua là công trình kiến trúc Phật giáo đồ sộ nổi tiếng của quốc gia nào ở Đông Nam Á?",
+        "options": [
+          "Cam-pu-chia.",
+          "In-đô-nê-xi-a.",
+          "Thái Lan.",
+          "Ma-lai-xi-a."
+        ],
+        "answer": 1,
+        "explain": "Đáp án đúng: In-đô-nê-xi-a."
+      },
+      {
+        "q": "Khu di tích đền tháp Ăng-co Vát và Ăng-co Thom là biểu tượng văn minh rực rỡ của đất nước nào?",
+        "options": [
+          "Cam-pu-chia.",
+          "Mi-an-ma.",
+          "Lào.",
+          "In-đô-nê-xi-a."
+        ],
+        "answer": 0,
+        "explain": "Đáp án đúng: Cam-pu-chia."
+      },
+      {
+        "q": "Cư dân các quốc gia cổ Đông Nam Á đã sáng tạo ra hệ chữ viết riêng (chữ Chăm cổ, Khơ-me cổ, Thái cổ) trên cơ sở chữ nào?",
+        "options": [
+          "Chữ Hán của Trung Quốc.",
+          "Chữ Phạn và chữ Pa-li của Ấn Độ.",
+          "Chữ La-tinh của phương Tây.",
+          "Chữ hình nêm của Lưỡng Hà."
+        ],
+        "answer": 1,
+        "explain": "Đáp án đúng: Chữ Phạn và chữ Pa-li của Ấn Độ."
+      },
+      {
+        "q": "Tín ngưỡng bản địa sơ khai tiêu biểu của cư dân Đông Nam Á trước khi tiếp thu các tôn giáo lớn là",
+        "options": [
+          "thờ thần tự nhiên, tín ngưỡng phồn thực và thờ cúng tổ tiên.",
+          "thờ một vị thần tối cao duy nhất.",
+          "thờ các vị thần trên đỉnh Ô-lanh-pơ.",
+          "bài trừ hoàn toàn mọi hiện tượng tự nhiên."
+        ],
+        "answer": 0,
+        "explain": "Đáp án đúng: thờ thần tự nhiên, tín ngưỡng phồn thực và thờ cúng tổ tiên."
+      },
+      {
+        "q": "Sử thi Ra-ma-ya-na của Ấn Độ khi du nhập vào Đông Nam Á đã được phóng tác thành tác phẩm nổi tiếng nào ở Thái Lan?",
+        "options": [
+          "Ra-ma-kiên.",
+          "Riêm-kê.",
+          "Dạ Thoa vương.",
+          "Phra Lắc Phra Lam."
+        ],
+        "answer": 0,
+        "explain": "Đáp án đúng: Ra-ma-kiên."
+      }
+    ]
+  },
+  {
+    "id": "geography",
+    "title": "Địa lí 10",
+    "description": "48 câu trắc nghiệm về khí quyển, biển và đại dương, đất trên Trái Đất.",
+    "icon": "🌍",
+    "tone": "blue",
+    "questions": [
+      {
+        "q": "Khí quyển được hiểu là lớp vật chất nào của Trái Đất?",
+        "options": [
+          "Lớp không khí bao quanh Trái Đất.",
+          "Lớp sinh vật phân bố trên đất liền.",
+          "Lớp đá rắn nằm dưới vỏ Trái Đất.",
+          "Lớp nước bao quanh thạch quyển."
+        ],
+        "answer": 0,
+        "explain": "Đáp án đúng: Lớp không khí bao quanh Trái Đất."
+      },
+      {
+        "q": "Trong không khí khô gần mặt đất, khí có tỉ lệ thể tích lớn nhất là",
+        "options": [
+          "cacbonic.",
+          "nitơ.",
+          "argon.",
+          "ôxi."
+        ],
+        "answer": 1,
+        "explain": "Đáp án đúng: nitơ."
+      },
+      {
+        "q": "Hướng vận động cơ bản của gió Mậu dịch là từ",
+        "options": [
+          "áp thấp xích đạo đến áp cao cận chí tuyến.",
+          "áp thấp ôn đới đến áp cao cực.",
+          "áp cao cận chí tuyến đến áp thấp xích đạo.",
+          "áp cao cực đến áp thấp ôn đới."
+        ],
+        "answer": 2,
+        "explain": "Đáp án đúng: áp cao cận chí tuyến đến áp thấp xích đạo."
+      },
+      {
+        "q": "Đỉnh núi có nhiệt độ thấp hơn chân núi cùng thời điểm chủ yếu vì",
+        "options": [
+          "trên đỉnh núi không khí luôn chứa nhiều hơi nước hơn.",
+          "không khí trên cao luôn nhận bức xạ Mặt Trời ít hơn.",
+          "chân núi luôn được dòng biển nóng làm tăng nhiệt độ.",
+          "không khí trong tầng đối lưu thường lạnh dần theo độ cao."
+        ],
+        "answer": 3,
+        "explain": "Đáp án đúng: không khí trong tầng đối lưu thường lạnh dần theo độ cao."
+      },
+      {
+        "q": "Đai khí áp thấp có nguồn gốc nhiệt thường nằm quanh",
+        "options": [
+          "chí tuyến.",
+          "hai cực.",
+          "vòng cực.",
+          "xích đạo."
+        ],
+        "answer": 3,
+        "explain": "Đáp án đúng: xích đạo."
+      },
+      {
+        "q": "Hai vùng vĩ độ thường xuất hiện đai áp cao là",
+        "options": [
+          "vòng cực và xích đạo.",
+          "xích đạo và ôn đới.",
+          "cận chí tuyến và hai cực.",
+          "xích đạo và cận chí tuyến."
+        ],
+        "answer": 2,
+        "explain": "Đáp án đúng: cận chí tuyến và hai cực."
+      },
+      {
+        "q": "Gió Tây ôn đới thổi từ đai áp cao cận chí tuyến về",
+        "options": [
+          "đai áp thấp xích đạo.",
+          "đai áp thấp ôn đới.",
+          "đai áp cao cực.",
+          "đai áp cao cận chí tuyến đối diện."
+        ],
+        "answer": 1,
+        "explain": "Đáp án đúng: đai áp thấp ôn đới."
+      },
+      {
+        "q": "Sườn núi đón gió ẩm thường có mưa nhiều vì không khí",
+        "options": [
+          "bị nâng lên, lạnh đi và hơi nước ngưng tụ.",
+          "bị nâng lên, nóng đi và hơi nước ngưng tụ.",
+          "hạ xuống, lạnh đi và hơi nước ngưng tụ.",
+          "hạ xuống, nóng lên và hơi nước ngưng tụ."
+        ],
+        "answer": 0,
+        "explain": "Đáp án đúng: bị nâng lên, lạnh đi và hơi nước ngưng tụ."
+      },
+      {
+        "q": "Trong tầng đối lưu, nhiệt độ trung bình thường giảm bao nhiêu khi lên cao 100 m?",
+        "options": [
+          "0,6°C.",
+          "0,8°C.",
+          "0,4°C.",
+          "1,0°C."
+        ],
+        "answer": 0,
+        "explain": "Đáp án đúng: 0,6°C."
+      },
+      {
+        "q": "Biên độ nhiệt năm ở ven biển thường nhỏ hơn sâu trong nội địa bởi vì",
+        "options": [
+          "nước biển nóng lên và nguội đi nhanh hơn đất liền.",
+          "nước biển nóng lên và nguội đi chậm hơn đất liền.",
+          "đất liền và biển nhận lượng bức xạ luôn bằng nhau.",
+          "ven biển không chịu tác động của các khối khí."
+        ],
+        "answer": 1,
+        "explain": "Đáp án đúng: nước biển nóng lên và nguội đi chậm hơn đất liền."
+      },
+      {
+        "q": "Không khí khi xuống sườn núi khuất gió và tạo gió phơn thường trở nên",
+        "options": [
+          "lạnh và ẩm.",
+          "nóng và ẩm.",
+          "nóng và khô.",
+          "lạnh và khô."
+        ],
+        "answer": 2,
+        "explain": "Đáp án đúng: nóng và khô."
+      },
+      {
+        "q": "Khi khối không khí gần mặt đất nóng lên, khí áp có xu hướng giảm vì",
+        "options": [
+          "không khí giãn nở, tăng mật độ và hạ xuống.",
+          "không khí co lại, giảm mật độ và hạ xuống.",
+          "không khí co lại, tăng mật độ và bốc lên.",
+          "không khí giãn nở, giảm mật độ và bốc lên."
+        ],
+        "answer": 3,
+        "explain": "Đáp án đúng: không khí giãn nở, giảm mật độ và bốc lên."
+      },
+      {
+        "q": "Nhóm nhân tố ảnh hưởng trực tiếp đến phân bố lượng mưa gồm",
+        "options": [
+          "dòng biển, địa hình, múi giờ và góc nhập xạ.",
+          "địa hình, khí áp, độ dài ngày và gió.",
+          "khí áp, dòng biển, quỹ đạo Trái Đất và gió.",
+          "khí áp, gió, dòng biển và địa hình."
+        ],
+        "answer": 3,
+        "explain": "Đáp án đúng: khí áp, gió, dòng biển và địa hình."
+      },
+      {
+        "q": "Ven bờ chịu ảnh hưởng của dòng biển lạnh thường ít mưa hơn vì",
+        "options": [
+          "dòng biển lạnh hút gió ẩm từ lục địa ra xa bờ.",
+          "khối không khí trên mặt biển lạnh làm bốc hơi mạnh.",
+          "khối không khí trên mặt biển lạnh khó bốc hơi và tích ẩm.",
+          "dòng biển lạnh khiến khí áp ven bờ luôn bằng không."
+        ],
+        "answer": 2,
+        "explain": "Đáp án đúng: khối không khí trên mặt biển lạnh khó bốc hơi và tích ẩm."
+      },
+      {
+        "q": "Hai điểm cùng vĩ độ nhưng một ở ven biển, một sâu trong lục địa có chênh lệch nhiệt độ mùa do",
+        "options": [
+          "nước biển luôn có nhiệt độ cao hơn lục địa.",
+          "đất và nước có khả năng hấp thụ, tỏa nhiệt khác nhau.",
+          "khí áp tại hai điểm luôn hoàn toàn giống nhau.",
+          "hai điểm có thời gian chiếu sáng trái ngược nhau."
+        ],
+        "answer": 1,
+        "explain": "Đáp án đúng: đất và nước có khả năng hấp thụ, tỏa nhiệt khác nhau."
+      },
+      {
+        "q": "Ban ngày ở vùng bờ biển, gió thường thổi từ biển vào đất liền do",
+        "options": [
+          "đất nóng nhanh hơn biển, hình thành khí áp thấp tương đối.",
+          "biển nóng nhanh hơn đất, hình thành khí áp thấp tương đối.",
+          "đất nguội nhanh hơn biển, hình thành khí áp thấp tương đối.",
+          "biển và đất có nhiệt độ bằng nhau, hình thành gió mạnh."
+        ],
+        "answer": 0,
+        "explain": "Đáp án đúng: đất nóng nhanh hơn biển, hình thành khí áp thấp tương đối."
+      },
+      {
+        "q": "Độ muối trung bình của nước biển và đại dương xấp xỉ",
+        "options": [
+          "40‰.",
+          "35‰.",
+          "30‰.",
+          "33‰."
+        ],
+        "answer": 1,
+        "explain": "Đáp án đúng: 35‰."
+      },
+      {
+        "q": "Nguồn năng lượng chủ yếu tạo ra sóng biển thông thường là",
+        "options": [
+          "chênh lệch nhiệt độ theo độ sâu.",
+          "lực hấp dẫn của Mặt Trăng.",
+          "gió thổi trên mặt nước.",
+          "sự thay đổi độ muối ven bờ."
+        ],
+        "answer": 2,
+        "explain": "Đáp án đúng: gió thổi trên mặt nước."
+      },
+      {
+        "q": "Nguyên nhân quan trọng trực tiếp gây thủy triều là",
+        "options": [
+          "chênh lệch độ mặn và nhiệt độ của các vùng biển.",
+          "sự dịch chuyển của các khối không khí sát biển.",
+          "sự chuyển dịch mùa của các dòng biển ngoài khơi.",
+          "lực hấp dẫn của Mặt Trăng, Mặt Trời cùng lực li tâm."
+        ],
+        "answer": 3,
+        "explain": "Đáp án đúng: lực hấp dẫn của Mặt Trăng, Mặt Trời cùng lực li tâm."
+      },
+      {
+        "q": "Khi Mặt Trời, Mặt Trăng và Trái Đất gần như thẳng hàng, thủy triều thường",
+        "options": [
+          "có biên độ lớn do tác động hấp dẫn kết hợp mạnh hơn.",
+          "chỉ dâng ở một bờ biển và không rút ở bờ biển khác.",
+          "không dao động vì các lực hấp dẫn cân bằng tuyệt đối.",
+          "có biên độ nhỏ do các lực hấp dẫn triệt tiêu nhau."
+        ],
+        "answer": 0,
+        "explain": "Đáp án đúng: có biên độ lớn do tác động hấp dẫn kết hợp mạnh hơn."
+      },
+      {
+        "q": "Độ muối của nước biển thường được biểu thị bằng",
+        "options": [
+          "phần nghìn (‰).",
+          "phần trăm (%).",
+          "gam trên lít (g/L).",
+          "miligam trên lít (mg/L)."
+        ],
+        "answer": 0,
+        "explain": "Đáp án đúng: phần nghìn (‰)."
