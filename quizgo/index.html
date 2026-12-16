@@ -2363,18 +2363,24 @@
     const studyMusic = $('studyMusic');
     const musicFileInput = $('musicFileInput');
     let selectedMusicObjectUrl = null;
+    // Ba phần nhạc được chia nhỏ để tải trên GitHub Pages ổn định hơn.
+    const MUSIC_PARTS = ['./music-1.m4a', './music-2.m4a', './music-3.m4a'];
+    const MUSIC_PART_SECONDS = 1200;
+    let currentMusicPart = -1;
+    let usingSelectedAudio = false;
     // Âm lượng nền vừa phải; mỗi lần vào màn hình làm bài sẽ tăng dần từ 0 lên mức này.
     const MUSIC_TARGET_VOLUME = 0.20;
     const MUSIC_FADE_IN_MS = 1800;
     let musicFadeFrame = null;
     let musicEnabled = true;
-    let hasSelectedMusic = false;
+    let hasSelectedMusic = true;
     let musicQueue = [];
     let pendingMusicStart = null;
     let currentMusicChapter = null;
     let previousMusicChapter = null;
     let isStudyFlowVisible = false;
     studyMusic.volume = MUSIC_TARGET_VOLUME;
+    studyMusic.preload = 'none';
 
     function cancelMusicFade() {
       if (musicFadeFrame !== null) {
@@ -2446,6 +2452,34 @@
       $('musicBars').setAttribute('aria-label', playing ? 'Đang phát nhạc' : 'Nhạc đang tạm dừng');
     }
 
+    function playMusicPart(partIndex, localStart, { fadeIn = false } = {}) {
+      const absoluteStart = partIndex * MUSIC_PART_SECONDS + localStart;
+      if (usingSelectedAudio) {
+        currentMusicPart = 0;
+        if (studyMusic.readyState >= 1 && Number.isFinite(studyMusic.duration)) {
+          try { studyMusic.currentTime = absoluteStart; pendingMusicStart = null; }
+          catch (error) { pendingMusicStart = absoluteStart; }
+        } else {
+          pendingMusicStart = absoluteStart;
+        }
+      } else {
+        const nextPart = Math.max(0, Math.min(MUSIC_PARTS.length - 1, partIndex));
+        const expectedUrl = new URL(MUSIC_PARTS[nextPart], document.baseURI).href;
+        if (currentMusicPart !== nextPart || studyMusic.src !== expectedUrl) {
+          currentMusicPart = nextPart;
+          pendingMusicStart = localStart;
+          studyMusic.src = MUSIC_PARTS[nextPart];
+          studyMusic.load();
+        } else if (studyMusic.readyState >= 1 && Number.isFinite(studyMusic.duration)) {
+          try { studyMusic.currentTime = localStart; pendingMusicStart = null; }
+          catch (error) { pendingMusicStart = localStart; }
+        } else {
+          pendingMusicStart = localStart;
+        }
+      }
+      playStudyAudio({ fadeIn });
+    }
+
     function nextMusicChapter() {
       if (!hasSelectedMusic || !musicEnabled || !isStudyFlowVisible) return;
       if (!musicQueue.length) shuffleMusicQueue();
@@ -2453,15 +2487,10 @@
       if (!chapter) return;
       previousMusicChapter = currentMusicChapter;
       currentMusicChapter = chapter;
-      if (studyMusic.readyState >= 1 && Number.isFinite(studyMusic.duration)) {
-        try { studyMusic.currentTime = chapter.start; pendingMusicStart = null; }
-        catch (error) { pendingMusicStart = chapter.start; }
-      } else {
-        // Đợi metadata rồi mới nhảy đến mốc đã xáo trộn.
-        pendingMusicStart = chapter.start;
-      }
+      const partIndex = usingSelectedAudio ? 0 : Math.min(MUSIC_PARTS.length - 1, Math.floor(chapter.start / MUSIC_PART_SECONDS));
+      const localStart = usingSelectedAudio ? chapter.start : chapter.start - partIndex * MUSIC_PART_SECONDS;
       const shouldFadeIn = studyMusic.paused;
-      playStudyAudio({ fadeIn: shouldFadeIn });
+      playMusicPart(partIndex, localStart, { fadeIn: shouldFadeIn });
       updateMusicUI();
     }
 
@@ -2496,13 +2525,25 @@
     studyMusic.addEventListener('timeupdate', () => {
       if (!musicEnabled || !isStudyFlowVisible || !currentMusicChapter) return;
       const index = musicChapters.findIndex(chapter => chapter.name === currentMusicChapter.name);
-      const endAt = index >= 0 && index < musicChapters.length - 1
-        ? musicChapters[index + 1].start
-        : studyMusic.duration;
-      if (Number.isFinite(endAt) && studyMusic.currentTime >= endAt - 0.18) nextMusicChapter();
+      if (index < 0 || index >= musicChapters.length - 1) return;
+      const endAt = musicChapters[index + 1].start;
+      const absoluteTime = usingSelectedAudio
+        ? studyMusic.currentTime
+        : currentMusicPart * MUSIC_PART_SECONDS + studyMusic.currentTime;
+      if (Number.isFinite(endAt) && absoluteTime >= endAt - 0.18) nextMusicChapter();
     });
     studyMusic.addEventListener('ended', () => {
-      if (musicEnabled && isStudyFlowVisible) nextMusicChapter();
+      if (!musicEnabled || !isStudyFlowVisible) return;
+      // Hai đoạn cuối băng nằm ở phần nhạc kế tiếp; tiếp tục cùng track qua ranh giới file.
+      if (!usingSelectedAudio && currentMusicChapter?.name === 'marine' && currentMusicPart === 0) {
+        playMusicPart(1, 0, { fadeIn: false });
+        return;
+      }
+      if (!usingSelectedAudio && currentMusicChapter?.name === 'chewy' && currentMusicPart === 1) {
+        playMusicPart(2, 0, { fadeIn: false });
+        return;
+      }
+      nextMusicChapter();
     });
     studyMusic.addEventListener('error', () => {
       $('musicTrackLabel').textContent = 'Chọn file nhạc';
@@ -2525,6 +2566,8 @@
       cancelMusicFade();
       studyMusic.pause();
       studyMusic.src = selectedMusicObjectUrl;
+      currentMusicPart = 0;
+      usingSelectedAudio = true;
       hasSelectedMusic = true;
       studyMusic.load();
       musicQueue = [];
