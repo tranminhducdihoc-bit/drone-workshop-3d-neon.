@@ -7973,8 +7973,29 @@
         onTap(button, () => startQuiz(button.dataset.set));
       });
     }
+    // Nạp toàn bộ câu hỏi; limit null/0/"all" nghĩa là không giới hạn.
+    function initFullQuiz(allQuestions, options = {}) {
+      const { shuffleQuestions = true, limit = null } = options;
+      const list = Array.isArray(allQuestions) ? [...allQuestions] : [];
+
+      if (shuffleQuestions) {
+        for (let i = list.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [list[i], list[j]] = [list[j], list[i]];
+        }
+      }
+
+      const maxCount = typeof limit === "number" && limit > 0 ? limit : list.length;
+      return list.slice(0, maxCount);
+    }
+
     function startQuiz(setId) {
-      activeSet = quizSets.find(set => set.id === setId);
+      const selectedSet = quizSets.find(set => set.id === setId);
+      activeSet = selectedSet ? {
+        ...selectedSet,
+        questions: initFullQuiz(selectedSet.questions, { shuffleQuestions: true, limit: null })
+      } : null;
+      if (!activeSet || !activeSet.questions.length) return;
       questionIndex = 0;
       answers = {};
       answeredCount = 0;
