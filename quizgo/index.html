@@ -418,7 +418,10 @@
           <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
           <div class="question-footer">
             <span id="questionHint" class="footer-hint">Chọn đáp án mà bạn cho là chính xác.</span>
-            <button type="button" id="nextBtn" class="primary-btn next-btn" disabled>Chọn đáp án</button>
+            <div style="display:flex;gap:9px;flex-wrap:wrap;justify-content:flex-end">
+              <button type="button" id="retryNowBtn" class="secondary-btn hidden">↻ Sử dụng lượt làm lại (<span id="retryNowCount">0</span>)</button>
+              <button type="button" id="nextBtn" class="primary-btn next-btn" disabled>Chọn đáp án</button>
+            </div>
           </div>
         </div>
       </section>
@@ -2809,6 +2812,23 @@
     function scoreNow() {
       return Object.values(answers).filter(answer => answer.correct).length;
     }
+    function getRetryCandidates() {
+      return Object.entries(answers)
+        .filter(([index, answer]) => !answer.correct && !answer.retried)
+        .map(([index, answer]) => ({ index: Number(index), answer }));
+    }
+    function updateRetryNowButton() {
+      const button = $('retryNowBtn');
+      if (!button) return;
+      const available = retryTokens > 0 && getRetryCandidates().length > 0;
+      button.classList.toggle('hidden', !available);
+      $('retryNowCount').textContent = retryTokens;
+      $('retryCount').textContent = retryTokens;
+    }
+    function openRetrySelection() {
+      renderCheckpoint(false);
+      showScreen('checkpointScreen');
+    }
     function renderQuestion() {
       const question = activeSet.questions[questionIndex];
       currentSelected = null;
@@ -2817,6 +2837,7 @@
       $('questionCount').textContent = `${Math.min(answeredCount + (isRetryQuestion ? 0 : 1), activeSet.questions.length)}/${activeSet.questions.length}`;
       $('scoreCount').textContent = scoreNow();
       $('retryCount').textContent = retryTokens;
+      updateRetryNowButton();
       $('progressBar').style.width = `${(answeredCount / activeSet.questions.length) * 100}%`;
       $('questionNumber').textContent = `CÂU ${String(questionIndex + 1).padStart(2, '0')}`;
       $('questionType').textContent = isRetryQuestion ? 'LÀM LẠI 1 LẦN · KHÔNG TÍNH THÊM CÂU' : 'TRẮC NGHIỆM · CHỌN 1 ĐÁP ÁN';
@@ -2900,6 +2921,7 @@
       feedback.innerHTML = `<span>${correct ? '✓' : '✕'}</span><span><strong>${correct ? 'Chính xác!' : 'Chưa chính xác.'}</strong> ${escapeHtml(question.explain || `Đáp án đúng là ${question.options[question.answer]}.`)}</span>`;
       $('scoreCount').textContent = scoreNow();
       $('retryCount').textContent = retryTokens;
+      updateRetryNowButton();
       $('questionHint').textContent = correct ? 'Tuyệt vời! Sẵn sàng sang câu tiếp theo.' : 'Đừng lo, hãy xem lại lời giải rồi tiếp tục nhé.';
       $('nextBtn').disabled = false;
       $('nextBtn').textContent = isRetryQuestion ? 'Quay lại mốc ôn tập' : (answeredCount === activeSet.questions.length ? 'Xem kết quả' : 'Câu tiếp theo →');
@@ -2932,9 +2954,7 @@
       $('tokenCard').textContent = isNewToken
         ? `✦ Bạn vừa nhận 1 lượt làm lại · Tổng lượt hiện có: ${retryTokens}`
         : `✦ Bạn đang có ${retryTokens} lượt làm lại`;
-      const candidates = Object.entries(answers)
-        .filter(([index, answer]) => !answer.correct && !answer.retried)
-        .map(([index, answer]) => ({ index: Number(index), answer }));
+      const candidates = getRetryCandidates();
       const retryArea = $('retryArea');
       if (retryTokens > 0 && candidates.length) {
         retryArea.innerHTML = `<div style="font-size:12px;font-weight:850;color:#697589;text-align:left;margin-bottom:9px">CHỌN MỘT CÂU BẠN MUỐN THỬ LẠI</div><div class="retry-list">${candidates.map(({index}) => `
@@ -2995,6 +3015,7 @@
     });
     $('nameInput').addEventListener('keydown', event => { if (event.key === 'Enter') $('startBtn').click(); });
     onTap($('nextBtn'), advance);
+    onTap($('retryNowBtn'), openRetrySelection);
     onTap($('continueBtn'), continueFromCheckpoint);
     onTap($('backLibraryBtn'), () => { renderLibrary(); showScreen('libraryScreen'); });
     onTap($('libraryBtn'), () => { renderLibrary(); showScreen('libraryScreen'); });
