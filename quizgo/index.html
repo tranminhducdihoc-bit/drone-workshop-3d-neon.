@@ -3300,7 +3300,7 @@
     }
     function getRetryCandidates() {
       return Object.entries(answers)
-        .filter(([index, answer]) => !answer.correct && !answer.retried)
+        .filter(([index, answer]) => answer.correct === false && !answer.retried)
         .map(([index, answer]) => ({ index: Number(index), answer }));
     }
     function updateRetryNowButton() {
@@ -3354,31 +3354,37 @@
     function submitAnswer(index) {
       currentSubmitted = true;
       const question = activeSet.questions[questionIndex];
-      const correct = index === question.answer;
+      const unkeyed = question.answer === null || question.answer === undefined;
+      const correct = unkeyed ? null : index === question.answer;
       const options = [...document.querySelectorAll('[data-answer]')];
       options.forEach((button, optionIndex) => {
         button.disabled = true;
         button.style.borderColor = '';
         button.style.background = '';
-        if (optionIndex === question.answer) button.classList.add('correct');
-        if (optionIndex === index && !correct) button.classList.add('wrong');
+        if (!unkeyed && optionIndex === question.answer) button.classList.add('correct');
+        if (!unkeyed && optionIndex === index && !correct) button.classList.add('wrong');
       });
 
       if (isRetryQuestion) {
         const previous = answers[questionIndex] || {};
         answers[questionIndex] = { ...previous, selected: index, correct, retried: true };
       } else {
-        answers[questionIndex] = { selected: index, correct, retried: false };
+        answers[questionIndex] = { selected: index, correct, retried: false, unkeyed };
         answeredCount++;
       }
 
       const feedback = $('feedback');
-      feedback.className = `feedback show ${correct ? 'good' : 'bad'}`;
-      feedback.innerHTML = `<span>${correct ? '✓' : '✕'}</span><span><strong>${correct ? 'Chính xác!' : 'Chưa chính xác.'}</strong> ${escapeHtml(question.explain || `Đáp án đúng là ${question.options[question.answer]}.`)}</span>`;
+      if (unkeyed) {
+        feedback.className = 'feedback show';
+        feedback.innerHTML = '<span>ℹ</span><span><strong>Câu chưa có đáp án xác nhận.</strong> Lựa chọn đã được ghi nhận nhưng không tính điểm.</span>';
+      } else {
+        feedback.className = `feedback show ${correct ? 'good' : 'bad'}`;
+        feedback.innerHTML = `<span>${correct ? '✓' : '✕'}</span><span><strong>${correct ? 'Chính xác!' : 'Chưa chính xác.'}</strong> ${escapeHtml(question.explain || `Đáp án đúng là ${question.options[question.answer]}.`)}</span>`;
+      }
       $('scoreCount').textContent = scoreNow();
       $('retryCount').textContent = retryTokens;
       updateRetryNowButton();
-      $('questionHint').textContent = correct ? 'Tuyệt vời! Sẵn sàng sang câu tiếp theo.' : 'Đừng lo, hãy xem lại lời giải rồi tiếp tục nhé.';
+      $('questionHint').textContent = unkeyed ? 'Câu này chưa được tính điểm; tiếp tục câu tiếp theo nhé.' : (correct ? 'Tuyệt vời! Sẵn sàng sang câu tiếp theo.' : 'Đừng lo, hãy xem lại lời giải rồi tiếp tục nhé.');
       $('nextBtn').disabled = false;
       $('nextBtn').textContent = isRetryQuestion ? 'Quay lại mốc ôn tập' : (answeredCount === activeSet.questions.length ? 'Xem kết quả' : 'Câu tiếp theo →');
     }
@@ -3446,10 +3452,12 @@
     function renderResults() {
       const correct = scoreNow();
       const total = activeSet.questions.length;
-      const wrong = total - correct;
-      const percent = Math.round((correct / total) * 100);
+      const keyed = Object.values(answers).filter(answer => answer.correct === true || answer.correct === false).length;
+      const wrong = Object.values(answers).filter(answer => answer.correct === false).length;
+      const unkeyed = total - keyed;
+      const percent = keyed ? Math.round((correct / keyed) * 100) : 0;
       $('resultTitle').textContent = percent >= 80 ? `Xuất sắc, ${playerName}!` : percent >= 50 ? `Làm tốt lắm, ${playerName}!` : `Cố gắng thêm nhé, ${playerName}!`;
-      $('resultScore').textContent = `${correct}/${total}`;
+      $('resultScore').textContent = `${correct}/${keyed}` + (unkeyed ? ` · ${unkeyed} câu chưa có đáp án` : '');
       $('resultCorrect').textContent = correct;
       $('resultWrong').textContent = wrong;
       $('resultRetries').textContent = retriesUsed;
