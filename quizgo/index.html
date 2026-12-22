@@ -331,6 +331,24 @@
       .music-player { border-radius:12px; }
     }
     @media(prefers-reduced-motion:reduce) { .screen,.quiz-card,.primary-btn { animation:none;transition:none; } }
+    /* Final alignment pass: center the welcome card and its form on the page. */
+    #welcomeScreen {
+      width:min(760px,100%);
+      justify-self:center;
+      margin:0 auto;
+    }
+    #welcomeScreen .name-panel {
+      width:min(470px,100%);
+      margin:30px auto 0;
+    }
+    #welcomeScreen .hero-kicker,
+    #welcomeScreen h1,
+    #welcomeScreen .subtitle { text-align:center; margin-left:auto; margin-right:auto; }
+    @media(max-width:720px) {
+      #welcomeScreen { width:100%; }
+      #welcomeScreen .name-panel { width:100%; margin-top:25px; }
+    }
+
 
   </style>
 </head>
